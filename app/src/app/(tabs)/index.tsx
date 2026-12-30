@@ -80,6 +80,7 @@ export default function MapScreen() {
   const [isSearching, setIsSearching] = useState(false);
   const [breakdownRoute, setBreakdownRoute] = useState<RouteAlternative | null>(null);
   const [hudCollapsed, setHudCollapsed] = useState(false);
+  const [isSheetExpanded, setIsSheetExpanded] = useState(false);
 
   useShakeDetection();
 
@@ -593,6 +594,34 @@ export default function MapScreen() {
           ) : (
             <TripHUD />
           )
+        ) : !isSheetExpanded ? (
+          <View style={styles.compactDockRow}>
+            <TouchableOpacity
+              onPress={() => setIsSheetExpanded(true)}
+              style={styles.compactRouteMeta}
+              accessibilityRole="button"
+              accessibilityLabel="Expand route alternatives"
+            >
+              <Text style={[styles.sheetTitle, { color: colors.ink }]} numberOfLines={1}>
+                {selectedRoute?.title || 'Safest Route'} ({selectedRoute?.safety_score ?? 88}/100)
+              </Text>
+              <Text style={[styles.sheetSubtitle, { color: colors.muted }]}>
+                {routes.length} routes • {durationMin} min • {distanceKm} km • Tap to compare ▴
+              </Text>
+            </TouchableOpacity>
+
+            {selectedRoute && (
+              <TouchableOpacity
+                onPress={startTrip}
+                style={[styles.startTripBtn, { backgroundColor: colors.signal }]}
+                accessibilityRole="button"
+                accessibilityLabel="Start safe journey"
+              >
+                <Text style={styles.startTripText}>{t.start_trip}</Text>
+                <ArrowRight size={15} color="#ffffff" />
+              </TouchableOpacity>
+            )}
+          </View>
         ) : (
           <View>
             <View style={styles.sheetHeader}>
@@ -603,17 +632,26 @@ export default function MapScreen() {
                 </Text>
               </View>
 
-              {selectedRoute && (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                 <TouchableOpacity
-                  onPress={startTrip}
-                  style={[styles.startTripBtn, { backgroundColor: colors.signal }]}
-                  accessibilityRole="button"
-                  accessibilityLabel="Start safe journey"
+                  onPress={() => setIsSheetExpanded(false)}
+                  style={[getGlassStyle(isDarkMode, 'pill'), styles.collapseSheetPill]}
                 >
-                  <Text style={styles.startTripText}>{t.start_trip}</Text>
-                  <ArrowRight size={15} color="#ffffff" />
+                  <Text style={{ color: colors.muted, fontSize: 11.5, fontWeight: '700' }}>Hide ▾</Text>
                 </TouchableOpacity>
-              )}
+
+                {selectedRoute && (
+                  <TouchableOpacity
+                    onPress={startTrip}
+                    style={[styles.startTripBtn, { backgroundColor: colors.signal }]}
+                    accessibilityRole="button"
+                    accessibilityLabel="Start safe journey"
+                  >
+                    <Text style={styles.startTripText}>{t.start_trip}</Text>
+                    <ArrowRight size={15} color="#ffffff" />
+                  </TouchableOpacity>
+                )}
+              </View>
             </View>
 
             <ScrollView style={styles.routesScroll} showsVerticalScrollIndicator={false}>
@@ -990,5 +1028,19 @@ const styles = StyleSheet.create({
   },
   routesScroll: {
     maxHeight: 175,
+  },
+  compactDockRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  compactRouteMeta: {
+    flex: 1,
+  },
+  collapseSheetPill: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 999,
   },
 });

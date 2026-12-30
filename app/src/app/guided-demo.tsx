@@ -55,7 +55,7 @@ export default function GuidedDemoScreen() {
         'The anomaly engine detects a 260m perpendicular route deviation off the safe path. The app promotes from NORMAL to CHECK_IN, initiating the escalating countdown ring with vibration.',
       actionLabel: 'Simulate Check-In Timeout',
       action: () => {
-        trip.triggerSOS('CHECK_IN_TIMEOUT_ESCALATION');
+        trip.triggerCheckIn('Route deviation detected: 260m off planned safe route');
         setCurrentStep(4);
       },
     },

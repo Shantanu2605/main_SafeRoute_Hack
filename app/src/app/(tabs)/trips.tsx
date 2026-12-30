@@ -1,12 +1,13 @@
-import React from 'react';
-import { View, Text, StyleSheet, ScrollView, SafeAreaView, TouchableOpacity } from 'react-native';
+import React, { useState, useEffect } from 'react';
+import { View, Text, StyleSheet, ScrollView, SafeAreaView, TouchableOpacity, Alert } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Navigation, Clock, MessageSquare, CheckCircle2 } from 'lucide-react-native';
+import { Navigation, Clock, MessageSquare, Trash2, CheckCircle2, RotateCcw } from 'lucide-react-native';
 import { ScoreRing } from '@/components/ui/ScoreRing';
 import { TripHUD } from '@/components/ui/TripHUD';
 import { LiquidBackdrop } from '@/components/ui/LiquidGlass';
 import { lightColors, darkColors, getGlassStyle, themeTokens } from '@/theme/tokens';
 import { useTripStore, useUserStore } from '@/store';
+import { appStorage, StoredPastTrip } from '@/services/storage';
 
 export default function TripsScreen() {
   const router = useRouter();
@@ -15,30 +16,84 @@ export default function TripsScreen() {
   const status = useTripStore((s) => s.status);
   const isTripActive = status === 'ACTIVE';
 
-  const pastTrips = [
-    {
-      id: 'past-1',
-      date: 'Today, 6:30 PM',
-      origin: 'Connaught Place, Central Delhi',
-      destination: 'Hauz Khas Village, South Delhi',
-      safetyScore: 89.5,
-      durationMin: 32,
-      distanceKm: 8.2,
-      status: 'ARRIVED_SAFELY',
-      summary: 'Well-lit corridor via Janpath and AIIMS emergency zone. No alerts triggered.',
-    },
-    {
-      id: 'past-2',
-      date: 'Yesterday, 8:15 PM',
-      origin: 'New Delhi Railway Station (NDLS)',
-      destination: 'India Gate, Rajpath',
-      safetyScore: 92.0,
-      durationMin: 18,
-      distanceKm: 3.1,
-      status: 'ARRIVED_SAFELY',
-      summary: 'Monitored central corridor with high police presence. Live tracking shared with 3 contacts.',
-    },
-  ];
+  const [trips, setTrips] = useState<StoredPastTrip[]>([]);
+
+  useEffect(() => {
+    loadTrips();
+  }, [status]);
+
+  const loadTrips = async () => {
+    let loaded = await appStorage.loadPastTrips();
+    if (!loaded || loaded.length === 0) {
+      const defaultTrips: StoredPastTrip[] = [
+        {
+          id: 'past-1',
+          date: 'Today, 6:30 PM',
+          origin: 'Connaught Place, Central Delhi',
+          destination: 'Hauz Khas Village, South Delhi',
+          safetyScore: 89.5,
+          durationMin: 32,
+          distanceKm: 8.2,
+          status: 'ARRIVED_SAFELY',
+          summary: 'Well-lit corridor via Janpath and AIIMS emergency zone. No alerts triggered.',
+          created_at: new Date().toISOString(),
+        },
+        {
+          id: 'past-2',
+          date: 'Yesterday, 8:15 PM',
+          origin: 'New Delhi Railway Station (NDLS)',
+          destination: 'India Gate, Rajpath',
+          safetyScore: 92.0,
+          durationMin: 18,
+          distanceKm: 3.1,
+          status: 'ARRIVED_SAFELY',
+          summary: 'Monitored central corridor with high police presence. Live tracking shared with 3 contacts.',
+          created_at: new Date(Date.now() - 86400000).toISOString(),
+        },
+      ];
+      for (const t of defaultTrips) {
+        await appStorage.savePastTrip(t);
+      }
+      loaded = defaultTrips;
+    }
+    setTrips(loaded);
+  };
+
+  const handleDeleteTrip = (id: string, destination: string) => {
+    Alert.alert(
+      'Delete Trip Record',
+      `Delete past trip to "${destination}" from your local storage?`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: async () => {
+            await appStorage.deletePastTrip(id);
+            setTrips((prev) => prev.filter((t) => t.id !== id));
+          },
+        },
+      ]
+    );
+  };
+
+  const handleClearAllTrips = () => {
+    Alert.alert(
+      'Clear All Trip Records',
+      'Delete all past trips stored in local storage?',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Clear All',
+          style: 'destructive',
+          onPress: async () => {
+            await appStorage.clearPastTrips();
+            setTrips([]);
+          },
+        },
+      ]
+    );
+  };
 
   return (
     <SafeAreaView style={styles.container}>
@@ -71,39 +126,82 @@ export default function TripsScreen() {
           )}
 
           <View style={styles.section}>
-            <Text style={[styles.sectionHeading, { color: colors.muted }]}>Completed Trips</Text>
+            <View style={styles.sectionHeaderRow}>
+              <Text style={[styles.sectionHeading, { color: colors.muted, marginBottom: 0 }]}>
+                Completed Trips ({trips.length})
+              </Text>
+              {trips.length > 0 && (
+                <TouchableOpacity
+                  onPress={handleClearAllTrips}
+                  style={[getGlassStyle(isDarkMode, 'danger'), styles.clearAllBtn]}
+                >
+                  <Trash2 size={12} color={colors.danger} />
+                  <Text style={[styles.clearAllText, { color: colors.danger }]}>Clear All</Text>
+                </TouchableOpacity>
+              )}
+            </View>
 
-            {pastTrips.map((trip) => (
-              <View key={trip.id} style={[getGlassStyle(isDarkMode, 'card'), styles.tripCard]}>
-                <View style={styles.cardHeader}>
-                  <View style={styles.destMeta}>
-                    <Text style={[styles.tripDate, { color: colors.muted }]}>{trip.date}</Text>
-                    <Text style={[styles.tripDest, { color: colors.ink }]}>{trip.destination}</Text>
-                    <Text style={[styles.tripOrigin, { color: colors.muted }]}>From {trip.origin}</Text>
-                  </View>
-                  <ScoreRing score={trip.safetyScore} size={48} strokeWidth={4} />
-                </View>
-
-                <View style={[styles.divider, { backgroundColor: colors.lineSubtle }]} />
-
-                <View style={styles.cardMetrics}>
-                  <View style={[styles.metricPill, { backgroundColor: colors.surfaceSubtle }]}>
-                    <Clock size={13} color={colors.muted} />
-                    <Text style={[styles.metricText, { color: colors.ink }]}>{trip.durationMin} min</Text>
-                  </View>
-                  <View style={[styles.metricPill, { backgroundColor: colors.surfaceSubtle }]}>
-                    <Navigation size={13} color={colors.muted} />
-                    <Text style={[styles.metricText, { color: colors.ink }]}>{trip.distanceKm} km</Text>
-                  </View>
-                  <View style={[styles.metricPill, { backgroundColor: colors.safeSubtle }]}>
-                    <CheckCircle2 size={13} color={colors.safe} />
-                    <Text style={[styles.metricText, { color: colors.safe }]}>Arrived Safely</Text>
-                  </View>
-                </View>
-
-                <Text style={[styles.summaryText, { color: colors.muted }]}>{trip.summary}</Text>
+            {trips.length === 0 ? (
+              <View style={[getGlassStyle(isDarkMode, 'card'), styles.emptyBox]}>
+                <Navigation size={34} color={colors.muted} />
+                <Text style={[styles.emptyTitle, { color: colors.ink }]}>No Past Trips Stored</Text>
+                <Text style={[styles.emptySub, { color: colors.muted }]}>
+                  Completed journeys are saved to local storage so your history stays intact.
+                </Text>
+                <TouchableOpacity
+                  onPress={loadTrips}
+                  style={[getGlassStyle(isDarkMode, 'signal'), styles.restoreDemoBtn]}
+                >
+                  <RotateCcw size={14} color={colors.signal} />
+                  <Text style={[styles.restoreDemoText, { color: colors.signal }]}>
+                    Restore Demo Trips
+                  </Text>
+                </TouchableOpacity>
               </View>
-            ))}
+            ) : (
+              trips.map((trip) => (
+                <View key={trip.id} style={[getGlassStyle(isDarkMode, 'card'), styles.tripCard]}>
+                  <View style={styles.cardHeader}>
+                    <View style={styles.destMeta}>
+                      <Text style={[styles.tripDate, { color: colors.muted }]}>{trip.date}</Text>
+                      <Text style={[styles.tripDest, { color: colors.ink }]}>{trip.destination}</Text>
+                      <Text style={[styles.tripOrigin, { color: colors.muted }]}>From {trip.origin}</Text>
+                    </View>
+                    <View style={styles.scoreAndDeleteCol}>
+                      <ScoreRing score={trip.safetyScore} size={46} strokeWidth={4} />
+                      <TouchableOpacity
+                        onPress={() => handleDeleteTrip(trip.id, trip.destination)}
+                        style={[getGlassStyle(isDarkMode, 'danger'), styles.deleteTripBtn]}
+                        accessibilityLabel="Delete trip record"
+                      >
+                        <Trash2 size={12} color={colors.danger} />
+                      </TouchableOpacity>
+                    </View>
+                  </View>
+
+                  <View style={[styles.divider, { backgroundColor: colors.lineSubtle }]} />
+
+                  <View style={styles.cardMetrics}>
+                    <View style={[styles.metricPill, { backgroundColor: colors.surfaceSubtle }]}>
+                      <Clock size={13} color={colors.muted} />
+                      <Text style={[styles.metricText, { color: colors.ink }]}>{trip.durationMin} min</Text>
+                    </View>
+                    <View style={[styles.metricPill, { backgroundColor: colors.surfaceSubtle }]}>
+                      <Navigation size={13} color={colors.muted} />
+                      <Text style={[styles.metricText, { color: colors.ink }]}>{trip.distanceKm} km</Text>
+                    </View>
+                    <View style={[styles.metricPill, { backgroundColor: colors.safeSubtle }]}>
+                      <CheckCircle2 size={13} color={colors.safe} />
+                      <Text style={[styles.metricText, { color: colors.safe }]}>Arrived Safely</Text>
+                    </View>
+                  </View>
+
+                  {trip.summary ? (
+                    <Text style={[styles.summaryText, { color: colors.muted }]}>{trip.summary}</Text>
+                  ) : null}
+                </View>
+              ))
+            )}
           </View>
         </View>
       </ScrollView>
@@ -138,6 +236,12 @@ const styles = StyleSheet.create({
   scrollBody: { padding: 16, paddingBottom: 112 },
   contentMax: { width: '100%', maxWidth: 680, alignSelf: 'center' },
   section: { marginBottom: 22 },
+  sectionHeaderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 10,
+  },
   sectionHeading: {
     fontSize: 11.5,
     fontWeight: '800',
@@ -146,6 +250,15 @@ const styles = StyleSheet.create({
     marginLeft: 4,
     textTransform: 'uppercase',
   },
+  clearAllBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 999,
+  },
+  clearAllText: { fontSize: 11.5, fontWeight: '700' },
   tripCard: {
     borderRadius: themeTokens.radii.card,
     padding: 17,
@@ -161,6 +274,14 @@ const styles = StyleSheet.create({
   tripDate: { fontSize: 11.5, fontWeight: '600', marginBottom: 2 },
   tripDest: { fontSize: 16.5, fontWeight: '800', letterSpacing: -0.3 },
   tripOrigin: { fontSize: 12.5, marginTop: 2 },
+  scoreAndDeleteCol: { alignItems: 'center', gap: 8 },
+  deleteTripBtn: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   divider: { height: 1, marginVertical: 12 },
   cardMetrics: {
     flexDirection: 'row',
@@ -178,4 +299,22 @@ const styles = StyleSheet.create({
   },
   metricText: { fontSize: 12, fontWeight: '700' },
   summaryText: { fontSize: 12.5, lineHeight: 18 },
+  emptyBox: {
+    borderRadius: themeTokens.radii.card,
+    padding: 30,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  emptyTitle: { fontSize: 16, fontWeight: '700', marginTop: 12 },
+  emptySub: { fontSize: 13, textAlign: 'center', marginTop: 6, lineHeight: 18, maxWidth: 340 },
+  restoreDemoBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    borderRadius: 999,
+    marginTop: 16,
+  },
+  restoreDemoText: { fontSize: 12.5, fontWeight: '700' },
 });
