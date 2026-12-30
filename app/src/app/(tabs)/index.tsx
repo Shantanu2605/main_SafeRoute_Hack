@@ -9,6 +9,7 @@ import {
   SafeAreaView,
   ActivityIndicator,
   Keyboard,
+  useWindowDimensions,
 } from 'react-native';
 import {
   Moon,
@@ -42,6 +43,9 @@ import { searchLocalPlaces, DELHI_NCR_PLACES, PlaceSuggestion } from '@/data/del
 import { strings } from '@/i18n/strings';
 
 export default function MapScreen() {
+  const { width } = useWindowDimensions();
+  const isWide = width >= 900;
+
   const isDarkMode = useUserStore((s) => s.isDarkMode);
   const lang = useUserStore((s) => s.language);
   const t = strings[lang] || strings.en;
@@ -132,11 +136,9 @@ export default function MapScreen() {
     }
     setActiveField(field);
 
-    // 0ms instant local Delhi NCR autocomplete
     const instantHits = searchLocalPlaces(text, 7);
     setSearchResults(instantHits.length > 0 ? instantHits : DELHI_NCR_PLACES.slice(0, 6));
 
-    // Debounced live OpenStreetMap Nominatim lookup for any street/landmark
     if (debounceRef.current) clearTimeout(debounceRef.current);
     const trimmed = text.trim();
     if (trimmed.length < 2) {
@@ -241,445 +243,498 @@ export default function MapScreen() {
   const durationMin = selectedRoute ? Math.ceil(selectedRoute.duration_s / 60) : 0;
   const distanceKm = selectedRoute ? (selectedRoute.distance_m / 1000).toFixed(1) : '0.0';
 
+  const renderControlsSection = () =>
+    isTripActive ? (
+      <View style={[getGlassStyle(isDarkMode, 'subtle'), styles.navHeaderCard]}>
+        <View style={styles.navHeaderRow}>
+          <View style={[getGlassStyle(isDarkMode, 'signal'), styles.navModeIconBox]}>
+            {travelMode === 'walking' ? (
+              <Footprints size={17} color={colors.signal} />
+            ) : (
+              <Car size={17} color={colors.signal} />
+            )}
+          </View>
+
+          <View style={styles.navHeaderTextCol}>
+            <View style={styles.navLiveBadgeRow}>
+              <View style={[styles.liveDotPill, { backgroundColor: colors.signal }]} />
+              <Text style={[styles.navLiveText, { color: colors.signal }]}>
+                {isGpsTracking ? 'LIVE GPS NAVIGATION' : 'ACTIVE SAFE ROUTE'}
+              </Text>
+              <View style={[styles.navSpeedBadge, { backgroundColor: colors.surfaceSubtle }]}>
+                <Text style={[styles.navSpeedText, { color: colors.ink }]}>
+                  {(currentSpeed * 3.6).toFixed(1)} km/h
+                </Text>
+              </View>
+            </View>
+            <Text style={[styles.navDestTitle, { color: colors.ink }]} numberOfLines={1}>
+              → {destination.name}
+            </Text>
+            <Text style={[styles.navOriginSub, { color: colors.muted }]} numberOfLines={1}>
+              From {origin.name}
+            </Text>
+          </View>
+
+          {!isWide && (
+            <TouchableOpacity
+              onPress={() => setHudCollapsed(!hudCollapsed)}
+              style={[getGlassStyle(isDarkMode, 'pill'), styles.collapseBtn]}
+              accessibilityRole="button"
+              accessibilityLabel="Toggle navigation map view"
+            >
+              {hudCollapsed ? (
+                <Maximize2 size={15} color={colors.ink} />
+              ) : (
+                <Minimize2 size={15} color={colors.ink} />
+              )}
+            </TouchableOpacity>
+          )}
+        </View>
+      </View>
+    ) : (
+      <>
+        <View style={styles.brandMiniRow}>
+          <View style={styles.brandMiniLeft}>
+            <View style={[getGlassStyle(isDarkMode, 'safe'), styles.miniShield]}>
+              <ShieldCheck size={14} color={colors.safe} />
+            </View>
+            <Text style={[styles.brandMiniTitle, { color: colors.ink }]}>SafeRoute</Text>
+            <Text style={[styles.brandMiniCity, { color: colors.muted }]}>Delhi NCR</Text>
+          </View>
+          {isSearching && <ActivityIndicator size="small" color={colors.signal} />}
+        </View>
+
+        <View style={[getGlassStyle(isDarkMode, 'subtle'), styles.routeCardContainer]}>
+          <View style={styles.inputRow}>
+            <View style={[styles.inputIconCircle, { backgroundColor: colors.safeSubtle }]}>
+              <Compass size={14} color={colors.safe} />
+            </View>
+            <TextInput
+              value={originInput}
+              onChangeText={(text) => handleTextChange(text, 'origin')}
+              onFocus={() => handleFocusField('origin')}
+              onSubmitEditing={() => handleSearchSubmit('origin')}
+              placeholder={t.origin_placeholder || 'Start location / GPS...'}
+              placeholderTextColor={colors.muted}
+              style={[styles.routeInput, { color: colors.ink }]}
+              returnKeyType="search"
+              selectTextOnFocus
+              accessibilityLabel="Choose where you want to start"
+            />
+            <TouchableOpacity
+              onPress={handleUseGpsAsOrigin}
+              style={[styles.gpsActionBtn, isLocating && { opacity: 0.6 }]}
+              accessibilityRole="button"
+              accessibilityLabel="Use device GPS location as starting point"
+            >
+              {isLocating ? (
+                <ActivityIndicator size="small" color={colors.signal} />
+              ) : (
+                <Locate size={16} color={colors.signal} />
+              )}
+            </TouchableOpacity>
+            {originInput.length > 0 && (
+              <TouchableOpacity
+                onPress={() => {
+                  setOriginInput('');
+                  setActiveField('origin');
+                  setSearchResults(DELHI_NCR_PLACES.slice(0, 7));
+                }}
+                style={styles.clearBtn}
+              >
+                <X size={13} color={colors.muted} />
+              </TouchableOpacity>
+            )}
+          </View>
+
+          <View style={styles.swapDividerRow}>
+            <View style={[styles.dividerLine, { backgroundColor: colors.lineSubtle }]} />
+            <TouchableOpacity
+              onPress={handleSwap}
+              style={[getGlassStyle(isDarkMode, 'pill'), styles.swapBtn]}
+              accessibilityRole="button"
+              accessibilityLabel={t.swap_locations || 'Swap start and destination'}
+            >
+              <ArrowUpDown size={13} color={colors.ink} />
+            </TouchableOpacity>
+          </View>
+
+          <View style={styles.inputRow}>
+            <View style={[styles.inputIconCircle, { backgroundColor: colors.dangerSubtle }]}>
+              <MapPin size={14} color={colors.danger} />
+            </View>
+            <TextInput
+              value={destInput}
+              onChangeText={(text) => handleTextChange(text, 'destination')}
+              onFocus={() => handleFocusField('destination')}
+              onSubmitEditing={() => handleSearchSubmit('destination')}
+              placeholder={t.destination_placeholder || 'Where to (Destination)...'}
+              placeholderTextColor={colors.muted}
+              style={[styles.routeInput, { color: colors.ink }]}
+              returnKeyType="search"
+              selectTextOnFocus
+              accessibilityLabel="Choose destination"
+            />
+            {destInput.length > 0 && (
+              <TouchableOpacity
+                onPress={() => {
+                  setDestInput('');
+                  setActiveField('destination');
+                  setSearchResults(DELHI_NCR_PLACES.slice(0, 7));
+                }}
+                style={styles.clearBtn}
+              >
+                <X size={13} color={colors.muted} />
+              </TouchableOpacity>
+            )}
+          </View>
+        </View>
+
+        {activeField !== null && (
+          <View style={[getGlassStyle(isDarkMode, 'elevated'), styles.autocompleteSheet]}>
+            <ScrollView
+              keyboardShouldPersistTaps="handled"
+              showsVerticalScrollIndicator={true}
+              style={{ maxHeight: isWide ? 260 : 220 }}
+            >
+              {activeField === 'origin' && (
+                <TouchableOpacity
+                  onPress={handleUseGpsAsOrigin}
+                  style={[styles.suggestionItem, { borderBottomColor: colors.lineSubtle }]}
+                >
+                  <View style={[styles.suggIconBox, { backgroundColor: colors.signalSubtle }]}>
+                    {isLocating ? (
+                      <ActivityIndicator size="small" color={colors.signal} />
+                    ) : (
+                      <Locate size={15} color={colors.signal} />
+                    )}
+                  </View>
+                  <View style={styles.suggTextBox}>
+                    <Text style={[styles.suggTitle, { color: colors.signal, fontWeight: '700' }]}>
+                      {t.use_current_location || 'Use Current Location (GPS)'}
+                    </Text>
+                    <Text style={[styles.suggSub, { color: colors.muted }]}>
+                      Track live GPS coordinates directly
+                    </Text>
+                  </View>
+                </TouchableOpacity>
+              )}
+
+              {searchResults.map((item, idx) => (
+                <TouchableOpacity
+                  key={`sugg-${item.name}-${idx}`}
+                  onPress={() => handleSelectPlace(item)}
+                  style={[styles.suggestionItem, { borderBottomColor: colors.lineSubtle }]}
+                >
+                  <View style={[styles.suggIconBox, { backgroundColor: colors.surfaceSubtle }]}>
+                    <MapPin size={14} color={activeField === 'origin' ? colors.safe : colors.danger} />
+                  </View>
+                  <View style={styles.suggTextBox}>
+                    <Text style={[styles.suggTitle, { color: colors.ink }]} numberOfLines={1}>
+                      {item.name}
+                    </Text>
+                    <Text style={[styles.suggSub, { color: colors.muted }]} numberOfLines={1}>
+                      {item.subtitle || item.type || 'Delhi NCR Landmark'}
+                    </Text>
+                  </View>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+
+            <TouchableOpacity
+              onPress={() => {
+                setActiveField(null);
+                setSearchResults([]);
+                Keyboard.dismiss();
+              }}
+              style={[styles.closeSuggestionsBtn, { borderTopWidth: 1, borderTopColor: colors.lineSubtle }]}
+            >
+              <Text style={[styles.closeSuggestionsText, { color: colors.muted }]}>Close suggestions</Text>
+            </TouchableOpacity>
+          </View>
+        )}
+
+        <View style={styles.quickToggleRow}>
+          <View style={[getGlassStyle(isDarkMode, 'subtle'), styles.modeGroup]}>
+            <TouchableOpacity
+              onPress={() => setTravelMode('walking')}
+              style={[
+                styles.modeBtn,
+                travelMode === 'walking' && { backgroundColor: colors.signal },
+              ]}
+              accessibilityRole="button"
+              accessibilityLabel="Walking mode"
+            >
+              <Footprints size={13} color={travelMode === 'walking' ? '#ffffff' : colors.muted} />
+              <Text
+                style={[
+                  styles.modeBtnText,
+                  { color: travelMode === 'walking' ? '#ffffff' : colors.muted },
+                ]}
+              >
+                {t.walking}
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              onPress={() => setTravelMode('driving')}
+              style={[
+                styles.modeBtn,
+                travelMode === 'driving' && { backgroundColor: colors.signal },
+              ]}
+              accessibilityRole="button"
+              accessibilityLabel="Driving mode"
+            >
+              <Car size={13} color={travelMode === 'driving' ? '#ffffff' : colors.muted} />
+              <Text
+                style={[
+                  styles.modeBtnText,
+                  { color: travelMode === 'driving' ? '#ffffff' : colors.muted },
+                ]}
+              >
+                {t.driving}
+              </Text>
+            </TouchableOpacity>
+          </View>
+
+          <TouchableOpacity
+            onPress={toggleTracking}
+            style={[
+              getGlassStyle(isDarkMode, isGpsTracking ? 'safe' : 'subtle'),
+              styles.pillToggleBtn,
+            ]}
+            accessibilityRole="button"
+            accessibilityLabel="Toggle live GPS tracking"
+          >
+            {isGpsTracking ? (
+              <LocateFixed size={13} color={colors.safe} />
+            ) : (
+              <Locate size={13} color={colors.muted} />
+            )}
+            <Text
+              style={[
+                styles.pillToggleText,
+                { color: isGpsTracking ? colors.safe : colors.muted },
+              ]}
+            >
+              {isGpsTracking ? 'GPS Live' : 'GPS'}
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            onPress={toggleNightPreview}
+            style={[
+              getGlassStyle(isDarkMode, isNightPreview ? 'caution' : 'subtle'),
+              styles.pillToggleBtn,
+            ]}
+            accessibilityRole="button"
+            accessibilityLabel="Toggle night safety preview"
+          >
+            <Moon size={13} color={isNightPreview ? colors.caution : colors.muted} />
+            <Text
+              style={[
+                styles.pillToggleText,
+                { color: isNightPreview ? colors.caution : colors.muted },
+              ]}
+            >
+              {t.night_preview}
+            </Text>
+          </TouchableOpacity>
+        </View>
+
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.presetsRow}>
+          <TouchableOpacity
+            onPress={handleUseGpsAsOrigin}
+            style={[getGlassStyle(isDarkMode, 'signal'), styles.presetChip]}
+          >
+            <Locate size={12} color={colors.signal} />
+            <Text style={[styles.presetChipText, { color: colors.signal }]}>Current GPS</Text>
+          </TouchableOpacity>
+
+          {[
+            { label: 'India Gate', name: 'India Gate, Rajpath', lat: 28.6129, lng: 77.2295 },
+            { label: 'Connaught Place', name: 'Connaught Place, Central Delhi', lat: 28.6328, lng: 77.2197 },
+            { label: 'Hauz Khas', name: 'Hauz Khas Village', lat: 28.5535, lng: 77.1945 },
+            { label: 'Saket', name: 'Saket Select CITYWALK', lat: 28.5285, lng: 77.2185 },
+            { label: 'AIIMS', name: 'AIIMS New Delhi', lat: 28.5672, lng: 77.2100 },
+          ].map((p) => (
+            <TouchableOpacity
+              key={p.label}
+              onPress={() => handleSelectPreset(p.name, p.lat, p.lng)}
+              style={[getGlassStyle(isDarkMode, 'subtle'), styles.presetChip]}
+            >
+              <MapPin size={12} color={colors.signal} />
+              <Text style={[styles.presetChipText, { color: colors.ink }]}>{p.label}</Text>
+            </TouchableOpacity>
+          ))}
+        </ScrollView>
+      </>
+    );
+
+  const renderMapPane = () => (
+    <View style={[styles.mapContainer, isWide && styles.mapContainerWide]}>
+      <SafeMapView
+        origin={origin}
+        destination={destination}
+        selectedRoute={selectedRoute}
+        routes={routes}
+        currentLocation={currentLocation}
+        isGpsTracking={isGpsTracking}
+        isLocating={isLocating}
+        onLocateMe={toggleTracking}
+      />
+
+      <View style={styles.simulatorWrapper}>
+        <SimulatorBar />
+      </View>
+
+      <SOSButton size={62} />
+    </View>
+  );
+
   return (
     <SafeAreaView style={styles.safeArea}>
       <LiquidBackdrop />
 
-      {/* Top Glass Header / Floating Search Dock */}
-      <View style={[getGlassStyle(isDarkMode, 'elevated'), styles.topControls]}>
-        {isTripActive ? (
-          <View style={[getGlassStyle(isDarkMode, 'subtle'), styles.navHeaderCard]}>
-            <View style={styles.navHeaderRow}>
-              <View style={[getGlassStyle(isDarkMode, 'signal'), styles.navModeIconBox]}>
-                {travelMode === 'walking' ? (
-                  <Footprints size={17} color={colors.signal} />
-                ) : (
-                  <Car size={17} color={colors.signal} />
-                )}
-              </View>
+      {isWide ? (
+        /* DESKTOP SPLIT LAYOUT: Extreme-left pickup + routes sidebar | Full right side map only */
+        <View style={styles.desktopSplit}>
+          <View style={[getGlassStyle(isDarkMode, 'elevated'), styles.leftSidebar]}>
+            {/* Top pickup / destination section */}
+            <View style={styles.sidebarTop}>{renderControlsSection()}</View>
 
-              <View style={styles.navHeaderTextCol}>
-                <View style={styles.navLiveBadgeRow}>
-                  <View style={[styles.liveDotPill, { backgroundColor: colors.signal }]} />
-                  <Text style={[styles.navLiveText, { color: colors.signal }]}>
-                    {isGpsTracking ? 'LIVE GPS NAVIGATION' : 'ACTIVE SAFE ROUTE'}
-                  </Text>
-                  <View style={[styles.navSpeedBadge, { backgroundColor: colors.surfaceSubtle }]}>
-                    <Text style={[styles.navSpeedText, { color: colors.ink }]}>
-                      {(currentSpeed * 3.6).toFixed(1)} km/h
+            <View style={[styles.sidebarDivider, { backgroundColor: colors.lineSubtle }]} />
+
+            {/* Routes displayed directly below the pickup UI */}
+            <View style={styles.sidebarRoutesWrap}>
+              {isTripActive ? (
+                <ScrollView
+                  showsVerticalScrollIndicator={false}
+                  contentContainerStyle={{ paddingBottom: 92 }}
+                >
+                  <TripHUD />
+                </ScrollView>
+              ) : (
+                <>
+                  <View style={styles.sheetHeader}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={[styles.sheetTitle, { color: colors.ink }]}>
+                        {t.plan_route || 'Safe Routes'}
+                      </Text>
+                      <Text style={[styles.sheetSubtitle, { color: colors.muted }]}>
+                        {isSearching
+                          ? 'Calculating safest paths...'
+                          : `${routes.length} routes evaluated`}
+                      </Text>
+                    </View>
+
+                    {selectedRoute && (
+                      <TouchableOpacity
+                        onPress={startTrip}
+                        style={[styles.startTripBtn, { backgroundColor: colors.signal }]}
+                        accessibilityRole="button"
+                        accessibilityLabel="Start safe journey"
+                      >
+                        <Text style={styles.startTripText}>{t.start_trip}</Text>
+                        <ArrowRight size={15} color="#ffffff" />
+                      </TouchableOpacity>
+                    )}
+                  </View>
+
+                  <ScrollView
+                    style={{ flex: 1 }}
+                    showsVerticalScrollIndicator={false}
+                    contentContainerStyle={{ paddingBottom: 92 }}
+                  >
+                    {routes.length === 0 && !isSearching ? (
+                      <View style={[getGlassStyle(isDarkMode, 'subtle'), styles.emptyRoutesCard]}>
+                        <Text style={[styles.emptyRoutesTitle, { color: colors.ink }]}>
+                          Choose Start & Destination
+                        </Text>
+                        <Text style={[styles.emptyRoutesSub, { color: colors.muted }]}>
+                          Pick locations above to compare safe lit routes in Delhi NCR.
+                        </Text>
+                      </View>
+                    ) : (
+                      routes.map((route) => (
+                        <RouteCard
+                          key={route.id}
+                          route={route}
+                          isSelected={selectedRoute?.id === route.id}
+                          onSelect={() => selectRoute(route)}
+                          onOpenDetails={() => setBreakdownRoute(route)}
+                        />
+                      ))
+                    )}
+                  </ScrollView>
+                </>
+              )}
+            </View>
+          </View>
+
+          {/* Right side: Map ONLY */}
+          {renderMapPane()}
+        </View>
+      ) : (
+        /* MOBILE STACKED LAYOUT */
+        <>
+          <View style={[getGlassStyle(isDarkMode, 'elevated'), styles.topControls]}>
+            {renderControlsSection()}
+          </View>
+
+          {renderMapPane()}
+
+          <View style={[getGlassStyle(isDarkMode, 'elevated'), styles.bottomSheet]}>
+            <View style={[styles.grabber, { backgroundColor: colors.lineSubtle }]} />
+
+            {isTripActive ? (
+              hudCollapsed ? (
+                <View style={styles.collapsedHudRow}>
+                  <View style={styles.collapsedInfoCol}>
+                    <Text style={[styles.collapsedTitle, { color: colors.ink }]} numberOfLines={1}>
+                      {destination.name}
+                    </Text>
+                    <Text style={[styles.collapsedSub, { color: colors.muted }]}>
+                      {distanceKm} km • ~{durationMin} min left • Score {selectedRoute?.safety_score}/100
                     </Text>
                   </View>
-                </View>
-                <Text style={[styles.navDestTitle, { color: colors.ink }]} numberOfLines={1}>
-                  → {destination.name}
-                </Text>
-                <Text style={[styles.navOriginSub, { color: colors.muted }]} numberOfLines={1}>
-                  From {origin.name}
-                </Text>
-              </View>
 
-              <TouchableOpacity
-                onPress={() => setHudCollapsed(!hudCollapsed)}
-                style={[getGlassStyle(isDarkMode, 'pill'), styles.collapseBtn]}
-                accessibilityRole="button"
-                accessibilityLabel="Toggle navigation map view"
-              >
-                {hudCollapsed ? (
-                  <Maximize2 size={15} color={colors.ink} />
-                ) : (
-                  <Minimize2 size={15} color={colors.ink} />
-                )}
-              </TouchableOpacity>
-            </View>
-          </View>
-        ) : (
-          <>
-            {/* Brand micro-bar */}
-            <View style={styles.brandMiniRow}>
-              <View style={styles.brandMiniLeft}>
-                <View style={[getGlassStyle(isDarkMode, 'safe'), styles.miniShield]}>
-                  <ShieldCheck size={14} color={colors.safe} />
-                </View>
-                <Text style={[styles.brandMiniTitle, { color: colors.ink }]}>SafeRoute</Text>
-                <Text style={[styles.brandMiniCity, { color: colors.muted }]}>Delhi NCR</Text>
-              </View>
-              {isSearching && <ActivityIndicator size="small" color={colors.signal} />}
-            </View>
-
-            {/* Dual Start / Destination Liquid Glass Input Card */}
-            <View style={[getGlassStyle(isDarkMode, 'subtle'), styles.routeCardContainer]}>
-              <View style={styles.inputRow}>
-                <View style={[styles.inputIconCircle, { backgroundColor: colors.safeSubtle }]}>
-                  <Compass size={14} color={colors.safe} />
-                </View>
-                <TextInput
-                  value={originInput}
-                  onChangeText={(text) => handleTextChange(text, 'origin')}
-                  onFocus={() => handleFocusField('origin')}
-                  onSubmitEditing={() => handleSearchSubmit('origin')}
-                  placeholder={t.origin_placeholder || 'Start location / GPS...'}
-                  placeholderTextColor={colors.muted}
-                  style={[styles.routeInput, { color: colors.ink }]}
-                  returnKeyType="search"
-                  selectTextOnFocus
-                  accessibilityLabel="Choose where you want to start"
-                />
-                <TouchableOpacity
-                  onPress={handleUseGpsAsOrigin}
-                  style={[styles.gpsActionBtn, isLocating && { opacity: 0.6 }]}
-                  accessibilityRole="button"
-                  accessibilityLabel="Use device GPS location as starting point"
-                >
-                  {isLocating ? (
-                    <ActivityIndicator size="small" color={colors.signal} />
-                  ) : (
-                    <Locate size={16} color={colors.signal} />
-                  )}
-                </TouchableOpacity>
-                {originInput.length > 0 && (
                   <TouchableOpacity
-                    onPress={() => {
-                      setOriginInput('');
-                      setActiveField('origin');
-                      setSearchResults(DELHI_NCR_PLACES.slice(0, 7));
-                    }}
-                    style={styles.clearBtn}
+                    onPress={() => endTrip()}
+                    style={[getGlassStyle(isDarkMode, 'danger'), styles.miniEndBtn]}
+                    accessibilityRole="button"
+                    accessibilityLabel="End journey"
                   >
-                    <X size={13} color={colors.muted} />
+                    <StopCircle size={13} color={colors.danger} />
+                    <Text style={[styles.miniEndText, { color: colors.danger }]}>End</Text>
                   </TouchableOpacity>
-                )}
-              </View>
 
-              <View style={styles.swapDividerRow}>
-                <View style={[styles.dividerLine, { backgroundColor: colors.lineSubtle }]} />
-                <TouchableOpacity
-                  onPress={handleSwap}
-                  style={[getGlassStyle(isDarkMode, 'pill'), styles.swapBtn]}
-                  accessibilityRole="button"
-                  accessibilityLabel={t.swap_locations || 'Swap start and destination'}
-                >
-                  <ArrowUpDown size={13} color={colors.ink} />
-                </TouchableOpacity>
-              </View>
-
-              <View style={styles.inputRow}>
-                <View style={[styles.inputIconCircle, { backgroundColor: colors.dangerSubtle }]}>
-                  <MapPin size={14} color={colors.danger} />
-                </View>
-                <TextInput
-                  value={destInput}
-                  onChangeText={(text) => handleTextChange(text, 'destination')}
-                  onFocus={() => handleFocusField('destination')}
-                  onSubmitEditing={() => handleSearchSubmit('destination')}
-                  placeholder={t.destination_placeholder || 'Where to (Destination)...'}
-                  placeholderTextColor={colors.muted}
-                  style={[styles.routeInput, { color: colors.ink }]}
-                  returnKeyType="search"
-                  selectTextOnFocus
-                  accessibilityLabel="Choose destination"
-                />
-                {destInput.length > 0 && (
                   <TouchableOpacity
-                    onPress={() => {
-                      setDestInput('');
-                      setActiveField('destination');
-                      setSearchResults(DELHI_NCR_PLACES.slice(0, 7));
-                    }}
-                    style={styles.clearBtn}
+                    onPress={() => setHudCollapsed(false)}
+                    style={[getGlassStyle(isDarkMode, 'pill'), styles.miniExpandBtn]}
+                    accessibilityRole="button"
+                    accessibilityLabel="Show full metrics"
                   >
-                    <X size={13} color={colors.muted} />
+                    <Maximize2 size={14} color={colors.ink} />
                   </TouchableOpacity>
-                )}
-              </View>
-            </View>
-
-            {/* Autocomplete Glass Sheet */}
-            {activeField !== null && (
-              <View style={[getGlassStyle(isDarkMode, 'elevated'), styles.autocompleteSheet]}>
-                <ScrollView
-                  keyboardShouldPersistTaps="handled"
-                  showsVerticalScrollIndicator={true}
-                  style={{ maxHeight: 240 }}
-                >
-                  {activeField === 'origin' && (
-                    <TouchableOpacity
-                      onPress={handleUseGpsAsOrigin}
-                      style={[styles.suggestionItem, { borderBottomColor: colors.lineSubtle }]}
-                    >
-                      <View style={[styles.suggIconBox, { backgroundColor: colors.signalSubtle }]}>
-                        {isLocating ? (
-                          <ActivityIndicator size="small" color={colors.signal} />
-                        ) : (
-                          <Locate size={15} color={colors.signal} />
-                        )}
-                      </View>
-                      <View style={styles.suggTextBox}>
-                        <Text style={[styles.suggTitle, { color: colors.signal, fontWeight: '700' }]}>
-                          {t.use_current_location || 'Use Current Location (GPS)'}
-                        </Text>
-                        <Text style={[styles.suggSub, { color: colors.muted }]}>
-                          Track live GPS coordinates directly
-                        </Text>
-                      </View>
-                    </TouchableOpacity>
-                  )}
-
-                  {searchResults.map((item, idx) => (
-                    <TouchableOpacity
-                      key={`sugg-${item.name}-${idx}`}
-                      onPress={() => handleSelectPlace(item)}
-                      style={[styles.suggestionItem, { borderBottomColor: colors.lineSubtle }]}
-                    >
-                      <View style={[styles.suggIconBox, { backgroundColor: colors.surfaceSubtle }]}>
-                        <MapPin size={14} color={activeField === 'origin' ? colors.safe : colors.danger} />
-                      </View>
-                      <View style={styles.suggTextBox}>
-                        <Text style={[styles.suggTitle, { color: colors.ink }]} numberOfLines={1}>
-                          {item.name}
-                        </Text>
-                        <Text style={[styles.suggSub, { color: colors.muted }]} numberOfLines={1}>
-                          {item.subtitle || item.type || 'Delhi NCR Landmark'}
-                        </Text>
-                      </View>
-                    </TouchableOpacity>
-                  ))}
-                </ScrollView>
-
+                </View>
+              ) : (
+                <TripHUD />
+              )
+            ) : !isSheetExpanded ? (
+              <View style={styles.compactDockRow}>
                 <TouchableOpacity
-                  onPress={() => {
-                    setActiveField(null);
-                    setSearchResults([]);
-                    Keyboard.dismiss();
-                  }}
-                  style={[styles.closeSuggestionsBtn, { borderTopWidth: 1, borderTopColor: colors.lineSubtle }]}
-                >
-                  <Text style={[styles.closeSuggestionsText, { color: colors.muted }]}>Close suggestions</Text>
-                </TouchableOpacity>
-              </View>
-            )}
-
-            {/* Quick Mode / GPS / Night Toggles */}
-            <View style={styles.quickToggleRow}>
-              <View style={[getGlassStyle(isDarkMode, 'subtle'), styles.modeGroup]}>
-                <TouchableOpacity
-                  onPress={() => setTravelMode('walking')}
-                  style={[
-                    styles.modeBtn,
-                    travelMode === 'walking' && { backgroundColor: colors.signal },
-                  ]}
+                  onPress={() => setIsSheetExpanded(true)}
+                  style={styles.compactRouteMeta}
                   accessibilityRole="button"
-                  accessibilityLabel="Walking mode"
+                  accessibilityLabel="Expand route alternatives"
                 >
-                  <Footprints size={13} color={travelMode === 'walking' ? '#ffffff' : colors.muted} />
-                  <Text
-                    style={[
-                      styles.modeBtnText,
-                      { color: travelMode === 'walking' ? '#ffffff' : colors.muted },
-                    ]}
-                  >
-                    {t.walking}
+                  <Text style={[styles.sheetTitle, { color: colors.ink }]} numberOfLines={1}>
+                    {selectedRoute?.title || 'Safest Route'} ({selectedRoute?.safety_score ?? 88}/100)
                   </Text>
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                  onPress={() => setTravelMode('driving')}
-                  style={[
-                    styles.modeBtn,
-                    travelMode === 'driving' && { backgroundColor: colors.signal },
-                  ]}
-                  accessibilityRole="button"
-                  accessibilityLabel="Driving mode"
-                >
-                  <Car size={13} color={travelMode === 'driving' ? '#ffffff' : colors.muted} />
-                  <Text
-                    style={[
-                      styles.modeBtnText,
-                      { color: travelMode === 'driving' ? '#ffffff' : colors.muted },
-                    ]}
-                  >
-                    {t.driving}
+                  <Text style={[styles.sheetSubtitle, { color: colors.muted }]}>
+                    {routes.length} routes • {durationMin} min • {distanceKm} km • Tap to compare ▴
                   </Text>
-                </TouchableOpacity>
-              </View>
-
-              <TouchableOpacity
-                onPress={toggleTracking}
-                style={[
-                  getGlassStyle(isDarkMode, isGpsTracking ? 'safe' : 'subtle'),
-                  styles.pillToggleBtn,
-                ]}
-                accessibilityRole="button"
-                accessibilityLabel="Toggle live GPS tracking"
-              >
-                {isGpsTracking ? (
-                  <LocateFixed size={13} color={colors.safe} />
-                ) : (
-                  <Locate size={13} color={colors.muted} />
-                )}
-                <Text
-                  style={[
-                    styles.pillToggleText,
-                    { color: isGpsTracking ? colors.safe : colors.muted },
-                  ]}
-                >
-                  {isGpsTracking ? 'GPS Live' : 'Track GPS'}
-                </Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                onPress={toggleNightPreview}
-                style={[
-                  getGlassStyle(isDarkMode, isNightPreview ? 'caution' : 'subtle'),
-                  styles.pillToggleBtn,
-                ]}
-                accessibilityRole="button"
-                accessibilityLabel="Toggle night safety preview"
-              >
-                <Moon size={13} color={isNightPreview ? colors.caution : colors.muted} />
-                <Text
-                  style={[
-                    styles.pillToggleText,
-                    { color: isNightPreview ? colors.caution : colors.muted },
-                  ]}
-                >
-                  {t.night_preview}
-                </Text>
-              </TouchableOpacity>
-            </View>
-
-            {/* Quick Delhi Landmarks */}
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.presetsRow}>
-              <TouchableOpacity
-                onPress={handleUseGpsAsOrigin}
-                style={[getGlassStyle(isDarkMode, 'signal'), styles.presetChip]}
-              >
-                <Locate size={12} color={colors.signal} />
-                <Text style={[styles.presetChipText, { color: colors.signal }]}>Current GPS</Text>
-              </TouchableOpacity>
-
-              {[
-                { label: 'India Gate', name: 'India Gate, Rajpath', lat: 28.6129, lng: 77.2295 },
-                { label: 'Connaught Place', name: 'Connaught Place', lat: 28.6328, lng: 77.2197 },
-                { label: 'Hauz Khas', name: 'Hauz Khas Village', lat: 28.5489, lng: 77.2058 },
-                { label: 'Saket', name: 'Saket Select CITYWALK', lat: 28.5285, lng: 77.2185 },
-                { label: 'AIIMS', name: 'AIIMS New Delhi', lat: 28.5672, lng: 77.2100 },
-              ].map((p) => (
-                <TouchableOpacity
-                  key={p.label}
-                  onPress={() => handleSelectPreset(p.name, p.lat, p.lng)}
-                  style={[getGlassStyle(isDarkMode, 'subtle'), styles.presetChip]}
-                >
-                  <MapPin size={12} color={colors.signal} />
-                  <Text style={[styles.presetChipText, { color: colors.ink }]}>{p.label}</Text>
-                </TouchableOpacity>
-              ))}
-            </ScrollView>
-          </>
-        )}
-      </View>
-
-      {/* Main Map Canvas */}
-      <View style={styles.mapContainer}>
-        <SafeMapView
-          origin={origin}
-          destination={destination}
-          selectedRoute={selectedRoute}
-          routes={routes}
-          currentLocation={currentLocation}
-          isGpsTracking={isGpsTracking}
-          isLocating={isLocating}
-          onLocateMe={toggleTracking}
-        />
-
-        <View style={styles.simulatorWrapper}>
-          <SimulatorBar />
-        </View>
-
-        <SOSButton size={62} />
-      </View>
-
-      {/* Bottom Liquid Glass Drawer (floats cleanly above capsule tab bar) */}
-      <View style={[getGlassStyle(isDarkMode, 'elevated'), styles.bottomSheet]}>
-        <View style={[styles.grabber, { backgroundColor: colors.lineSubtle }]} />
-
-        {isTripActive ? (
-          hudCollapsed ? (
-            <View style={styles.collapsedHudRow}>
-              <View style={styles.collapsedInfoCol}>
-                <Text style={[styles.collapsedTitle, { color: colors.ink }]} numberOfLines={1}>
-                  {destination.name}
-                </Text>
-                <Text style={[styles.collapsedSub, { color: colors.muted }]}>
-                  {distanceKm} km • ~{durationMin} min left • Score {selectedRoute?.safety_score}/100
-                </Text>
-              </View>
-
-              <TouchableOpacity
-                onPress={() => endTrip()}
-                style={[getGlassStyle(isDarkMode, 'danger'), styles.miniEndBtn]}
-                accessibilityRole="button"
-                accessibilityLabel="End journey"
-              >
-                <StopCircle size={13} color={colors.danger} />
-                <Text style={[styles.miniEndText, { color: colors.danger }]}>End</Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                onPress={() => setHudCollapsed(false)}
-                style={[getGlassStyle(isDarkMode, 'pill'), styles.miniExpandBtn]}
-                accessibilityRole="button"
-                accessibilityLabel="Show full metrics"
-              >
-                <Maximize2 size={14} color={colors.ink} />
-              </TouchableOpacity>
-            </View>
-          ) : (
-            <TripHUD />
-          )
-        ) : !isSheetExpanded ? (
-          <View style={styles.compactDockRow}>
-            <TouchableOpacity
-              onPress={() => setIsSheetExpanded(true)}
-              style={styles.compactRouteMeta}
-              accessibilityRole="button"
-              accessibilityLabel="Expand route alternatives"
-            >
-              <Text style={[styles.sheetTitle, { color: colors.ink }]} numberOfLines={1}>
-                {selectedRoute?.title || 'Safest Route'} ({selectedRoute?.safety_score ?? 88}/100)
-              </Text>
-              <Text style={[styles.sheetSubtitle, { color: colors.muted }]}>
-                {routes.length} routes • {durationMin} min • {distanceKm} km • Tap to compare ▴
-              </Text>
-            </TouchableOpacity>
-
-            {selectedRoute && (
-              <TouchableOpacity
-                onPress={startTrip}
-                style={[styles.startTripBtn, { backgroundColor: colors.signal }]}
-                accessibilityRole="button"
-                accessibilityLabel="Start safe journey"
-              >
-                <Text style={styles.startTripText}>{t.start_trip}</Text>
-                <ArrowRight size={15} color="#ffffff" />
-              </TouchableOpacity>
-            )}
-          </View>
-        ) : (
-          <View>
-            <View style={styles.sheetHeader}>
-              <View>
-                <Text style={[styles.sheetTitle, { color: colors.ink }]}>{t.plan_route}</Text>
-                <Text style={[styles.sheetSubtitle, { color: colors.muted }]}>
-                  {routes.length} routes evaluated in Delhi NCR
-                </Text>
-              </View>
-
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                <TouchableOpacity
-                  onPress={() => setIsSheetExpanded(false)}
-                  style={[getGlassStyle(isDarkMode, 'pill'), styles.collapseSheetPill]}
-                >
-                  <Text style={{ color: colors.muted, fontSize: 11.5, fontWeight: '700' }}>Hide ▾</Text>
                 </TouchableOpacity>
 
                 {selectedRoute && (
@@ -694,22 +749,56 @@ export default function MapScreen() {
                   </TouchableOpacity>
                 )}
               </View>
-            </View>
+            ) : (
+              <View>
+                <View style={styles.sheetHeader}>
+                  <View>
+                    <Text style={[styles.sheetTitle, { color: colors.ink }]}>{t.plan_route}</Text>
+                    <Text style={[styles.sheetSubtitle, { color: colors.muted }]}>
+                      {routes.length} routes evaluated in Delhi NCR
+                    </Text>
+                  </View>
 
-            <ScrollView style={styles.routesScroll} showsVerticalScrollIndicator={false}>
-              {routes.map((route) => (
-                <RouteCard
-                  key={route.id}
-                  route={route}
-                  isSelected={selectedRoute?.id === route.id}
-                  onSelect={() => selectRoute(route)}
-                  onOpenDetails={() => setBreakdownRoute(route)}
-                />
-              ))}
-            </ScrollView>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                    <TouchableOpacity
+                      onPress={() => setIsSheetExpanded(false)}
+                      style={[getGlassStyle(isDarkMode, 'pill'), styles.collapseSheetPill]}
+                    >
+                      <Text style={{ color: colors.muted, fontSize: 11.5, fontWeight: '700' }}>
+                        Hide ▾
+                      </Text>
+                    </TouchableOpacity>
+
+                    {selectedRoute && (
+                      <TouchableOpacity
+                        onPress={startTrip}
+                        style={[styles.startTripBtn, { backgroundColor: colors.signal }]}
+                        accessibilityRole="button"
+                        accessibilityLabel="Start safe journey"
+                      >
+                        <Text style={styles.startTripText}>{t.start_trip}</Text>
+                        <ArrowRight size={15} color="#ffffff" />
+                      </TouchableOpacity>
+                    )}
+                  </View>
+                </View>
+
+                <ScrollView style={styles.routesScroll} showsVerticalScrollIndicator={false}>
+                  {routes.map((route) => (
+                    <RouteCard
+                      key={route.id}
+                      route={route}
+                      isSelected={selectedRoute?.id === route.id}
+                      onSelect={() => selectRoute(route)}
+                      onOpenDetails={() => setBreakdownRoute(route)}
+                    />
+                  ))}
+                </ScrollView>
+              </View>
+            )}
           </View>
-        )}
-      </View>
+        </>
+      )}
 
       <BreakdownSheet
         route={breakdownRoute}
@@ -725,6 +814,49 @@ const styles = StyleSheet.create({
     flex: 1,
     position: 'relative',
   },
+  // Desktop split layout
+  desktopSplit: {
+    flex: 1,
+    flexDirection: 'row',
+    padding: 12,
+    gap: 12,
+  },
+  leftSidebar: {
+    width: 390,
+    maxWidth: '40%',
+    borderRadius: 28,
+    padding: 14,
+    zIndex: 50,
+    display: 'flex',
+    flexDirection: 'column',
+  },
+  sidebarTop: {
+    zIndex: 60,
+  },
+  sidebarDivider: {
+    height: 1,
+    marginVertical: 12,
+  },
+  sidebarRoutesWrap: {
+    flex: 1,
+    minHeight: 0,
+  },
+  emptyRoutesCard: {
+    padding: 18,
+    borderRadius: 18,
+    alignItems: 'center',
+  },
+  emptyRoutesTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    marginBottom: 4,
+  },
+  emptyRoutesSub: {
+    fontSize: 12,
+    textAlign: 'center',
+    lineHeight: 17,
+  },
+  // Mobile top dock
   topControls: {
     marginTop: 10,
     marginHorizontal: 12,
@@ -878,7 +1010,7 @@ const styles = StyleSheet.create({
   autocompleteSheet: {
     marginTop: 8,
     borderRadius: 18,
-    maxHeight: 280,
+    maxHeight: 290,
     overflow: 'hidden',
     zIndex: 999,
   },
@@ -934,7 +1066,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    paddingHorizontal: 10,
+    paddingHorizontal: 9,
     paddingVertical: 5,
     borderRadius: 999,
   },
@@ -946,7 +1078,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    paddingHorizontal: 10,
+    paddingHorizontal: 9,
     paddingVertical: 6,
     borderRadius: 999,
   },
@@ -964,7 +1096,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    paddingHorizontal: 11,
+    paddingHorizontal: 10,
     paddingVertical: 5.5,
     borderRadius: 999,
   },
@@ -981,12 +1113,18 @@ const styles = StyleSheet.create({
     borderRadius: 28,
     overflow: 'hidden',
   },
+  mapContainerWide: {
+    marginHorizontal: 0,
+    marginTop: 0,
+    marginBottom: 0,
+    borderRadius: 28,
+  },
   simulatorWrapper: {
     position: 'absolute',
     top: 10,
     left: 6,
     right: 6,
-    zIndex: 100,
+    zIndex: 600,
   },
   bottomSheet: {
     marginHorizontal: 12,
@@ -1046,9 +1184,10 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     marginBottom: 10,
+    gap: 8,
   },
   sheetTitle: {
-    fontSize: 17,
+    fontSize: 16.5,
     fontWeight: '800',
     letterSpacing: -0.3,
   },
@@ -1060,13 +1199,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    paddingHorizontal: 15,
-    paddingVertical: 9,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
     borderRadius: 999,
   },
   startTripText: {
     color: '#ffffff',
-    fontSize: 13,
+    fontSize: 12.5,
     fontWeight: '700',
   },
   routesScroll: {

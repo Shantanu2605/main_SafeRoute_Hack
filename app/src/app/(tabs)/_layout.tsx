@@ -53,18 +53,18 @@ export default function TabLayout() {
             styles.floatingTabBar,
             Platform.OS === 'web'
               ? ({
-                  position: 'fixed',
-                  left: '50%',
-                  transform: 'translateX(-50%)',
-                  width: 'min(92vw, 440px)',
-                  bottom: 14,
-                } as any)
+                position: 'fixed',
+                left: '50%',
+                transform: 'translateX(-50%)',
+                width: 'min(92vw, 440px)',
+                bottom: 14,
+              } as any)
               : {
-                  position: 'absolute',
-                  left: 16,
-                  right: 16,
-                  bottom: 14,
-                },
+                position: 'absolute',
+                left: 16,
+                right: 16,
+                bottom: 14,
+              },
           ],
           tabBarItemStyle: {
             paddingVertical: 4,
