@@ -95,9 +95,57 @@ button:focus-visible {
   animation: liquidFloatB 20s ease-in-out infinite;
 }
 
+@keyframes srGpsPulse {
+  0% {
+    transform: scale(0.75);
+    opacity: 0.55;
+  }
+  70% {
+    transform: scale(1.65);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(0.75);
+    opacity: 0;
+  }
+}
+
+.sr-gps-pulse {
+  animation: srGpsPulse 2s ease-out infinite;
+}
+
+.sr-marker-reset {
+  background: transparent !important;
+  border: none !important;
+}
+
+.leaflet-container {
+  font-family: var(--font-display) !important;
+  z-index: 1 !important;
+}
+
+.leaflet-popup-content-wrapper {
+  background: rgba(255, 255, 255, 0.88) !important;
+  backdrop-filter: blur(18px) saturate(180%);
+  -webkit-backdrop-filter: blur(18px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  border-radius: 16px !important;
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.16) !important;
+}
+
+.leaflet-control-attribution {
+  background: rgba(255, 255, 255, 0.65) !important;
+  backdrop-filter: blur(10px);
+  border-radius: 8px !important;
+  padding: 2px 6px !important;
+  font-size: 9px !important;
+  margin: 0 0 4px 4px !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .liquid-orb-a,
-  .liquid-orb-b {
+  .liquid-orb-b,
+  .sr-gps-pulse {
     animation: none;
   }
 }

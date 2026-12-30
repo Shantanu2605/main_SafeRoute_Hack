@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   View,
   Text,
@@ -38,6 +38,7 @@ import { useLocationTracking } from '@/hooks/useLocationTracking';
 import { lightColors, darkColors, getGlassStyle, themeTokens } from '@/theme/tokens';
 import { useTripStore, useUserStore } from '@/store';
 import { api, RouteAlternative } from '@/services/api';
+import { searchLocalPlaces, DELHI_NCR_PLACES, PlaceSuggestion } from '@/data/delhiPlaces';
 import { strings } from '@/i18n/strings';
 
 export default function MapScreen() {
@@ -76,11 +77,19 @@ export default function MapScreen() {
   const [originInput, setOriginInput] = useState(origin.name);
   const [destInput, setDestInput] = useState(destination.name);
   const [activeField, setActiveField] = useState<'origin' | 'destination' | null>(null);
-  const [searchResults, setSearchResults] = useState<any[]>([]);
+  const [searchResults, setSearchResults] = useState<PlaceSuggestion[]>([]);
   const [isSearching, setIsSearching] = useState(false);
   const [breakdownRoute, setBreakdownRoute] = useState<RouteAlternative | null>(null);
   const [hudCollapsed, setHudCollapsed] = useState(false);
   const [isSheetExpanded, setIsSheetExpanded] = useState(false);
+  const debounceRef = useRef<any>(null);
+  const searchSeqRef = useRef(0);
+
+  useEffect(() => {
+    return () => {
+      if (debounceRef.current) clearTimeout(debounceRef.current);
+    };
+  }, []);
 
   useShakeDetection();
 
@@ -108,7 +117,14 @@ export default function MapScreen() {
     setIsSearching(false);
   };
 
-  const handleTextChange = async (text: string, field: 'origin' | 'destination') => {
+  const handleFocusField = (field: 'origin' | 'destination') => {
+    setActiveField(field);
+    const currentText = field === 'origin' ? originInput : destInput;
+    const localHits = searchLocalPlaces(currentText, 7);
+    setSearchResults(localHits.length > 0 ? localHits : DELHI_NCR_PLACES.slice(0, 7));
+  };
+
+  const handleTextChange = (text: string, field: 'origin' | 'destination') => {
     if (field === 'origin') {
       setOriginInput(text);
     } else {
@@ -116,14 +132,32 @@ export default function MapScreen() {
     }
     setActiveField(field);
 
-    if (text.trim().length >= 2) {
-      setIsSearching(true);
-      const results = await api.geocodeSearch(text);
-      setSearchResults(results);
+    // 0ms instant local Delhi NCR autocomplete
+    const instantHits = searchLocalPlaces(text, 7);
+    setSearchResults(instantHits.length > 0 ? instantHits : DELHI_NCR_PLACES.slice(0, 6));
+
+    // Debounced live OpenStreetMap Nominatim lookup for any street/landmark
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    const trimmed = text.trim();
+    if (trimmed.length < 2) {
       setIsSearching(false);
-    } else {
-      setSearchResults([]);
+      return;
     }
+
+    const reqId = ++searchSeqRef.current;
+    setIsSearching(true);
+    debounceRef.current = setTimeout(async () => {
+      try {
+        const results = await api.geocodeSearch(trimmed);
+        if (reqId === searchSeqRef.current && results && results.length > 0) {
+          setSearchResults(results);
+        }
+      } finally {
+        if (reqId === searchSeqRef.current) {
+          setIsSearching(false);
+        }
+      }
+    }, 260);
   };
 
   const handleSearchSubmit = async (field: 'origin' | 'destination') => {
@@ -281,7 +315,7 @@ export default function MapScreen() {
                 <TextInput
                   value={originInput}
                   onChangeText={(text) => handleTextChange(text, 'origin')}
-                  onFocus={() => setActiveField('origin')}
+                  onFocus={() => handleFocusField('origin')}
                   onSubmitEditing={() => handleSearchSubmit('origin')}
                   placeholder={t.origin_placeholder || 'Start location / GPS...'}
                   placeholderTextColor={colors.muted}
@@ -307,6 +341,7 @@ export default function MapScreen() {
                     onPress={() => {
                       setOriginInput('');
                       setActiveField('origin');
+                      setSearchResults(DELHI_NCR_PLACES.slice(0, 7));
                     }}
                     style={styles.clearBtn}
                   >
@@ -334,7 +369,7 @@ export default function MapScreen() {
                 <TextInput
                   value={destInput}
                   onChangeText={(text) => handleTextChange(text, 'destination')}
-                  onFocus={() => setActiveField('destination')}
+                  onFocus={() => handleFocusField('destination')}
                   onSubmitEditing={() => handleSearchSubmit('destination')}
                   placeholder={t.destination_placeholder || 'Where to (Destination)...'}
                   placeholderTextColor={colors.muted}
@@ -348,6 +383,7 @@ export default function MapScreen() {
                     onPress={() => {
                       setDestInput('');
                       setActiveField('destination');
+                      setSearchResults(DELHI_NCR_PLACES.slice(0, 7));
                     }}
                     style={styles.clearBtn}
                   >
@@ -360,48 +396,54 @@ export default function MapScreen() {
             {/* Autocomplete Glass Sheet */}
             {activeField !== null && (
               <View style={[getGlassStyle(isDarkMode, 'elevated'), styles.autocompleteSheet]}>
-                {activeField === 'origin' && (
-                  <TouchableOpacity
-                    onPress={handleUseGpsAsOrigin}
-                    style={[styles.suggestionItem, { borderBottomColor: colors.lineSubtle }]}
-                  >
-                    <View style={[styles.suggIconBox, { backgroundColor: colors.signalSubtle }]}>
-                      {isLocating ? (
-                        <ActivityIndicator size="small" color={colors.signal} />
-                      ) : (
-                        <Locate size={15} color={colors.signal} />
-                      )}
-                    </View>
-                    <View style={styles.suggTextBox}>
-                      <Text style={[styles.suggTitle, { color: colors.signal, fontWeight: '700' }]}>
-                        {t.use_current_location || 'Use Current Location (GPS)'}
-                      </Text>
-                      <Text style={[styles.suggSub, { color: colors.muted }]}>
-                        Track GPS coordinates directly
-                      </Text>
-                    </View>
-                  </TouchableOpacity>
-                )}
+                <ScrollView
+                  keyboardShouldPersistTaps="handled"
+                  showsVerticalScrollIndicator={true}
+                  style={{ maxHeight: 240 }}
+                >
+                  {activeField === 'origin' && (
+                    <TouchableOpacity
+                      onPress={handleUseGpsAsOrigin}
+                      style={[styles.suggestionItem, { borderBottomColor: colors.lineSubtle }]}
+                    >
+                      <View style={[styles.suggIconBox, { backgroundColor: colors.signalSubtle }]}>
+                        {isLocating ? (
+                          <ActivityIndicator size="small" color={colors.signal} />
+                        ) : (
+                          <Locate size={15} color={colors.signal} />
+                        )}
+                      </View>
+                      <View style={styles.suggTextBox}>
+                        <Text style={[styles.suggTitle, { color: colors.signal, fontWeight: '700' }]}>
+                          {t.use_current_location || 'Use Current Location (GPS)'}
+                        </Text>
+                        <Text style={[styles.suggSub, { color: colors.muted }]}>
+                          Track live GPS coordinates directly
+                        </Text>
+                      </View>
+                    </TouchableOpacity>
+                  )}
 
-                {searchResults.map((item, idx) => (
-                  <TouchableOpacity
-                    key={`sugg-${idx}`}
-                    onPress={() => handleSelectPlace(item)}
-                    style={[styles.suggestionItem, { borderBottomColor: colors.lineSubtle }]}
-                  >
-                    <View style={[styles.suggIconBox, { backgroundColor: colors.surfaceSubtle }]}>
-                      <MapPin size={14} color={colors.muted} />
-                    </View>
-                    <View style={styles.suggTextBox}>
-                      <Text style={[styles.suggTitle, { color: colors.ink }]} numberOfLines={1}>
-                        {item.name}
-                      </Text>
-                      <Text style={[styles.suggSub, { color: colors.muted }]}>
-                        {item.type || 'Delhi NCR Landmark'}
-                      </Text>
-                    </View>
-                  </TouchableOpacity>
-                ))}
+                  {searchResults.map((item, idx) => (
+                    <TouchableOpacity
+                      key={`sugg-${item.name}-${idx}`}
+                      onPress={() => handleSelectPlace(item)}
+                      style={[styles.suggestionItem, { borderBottomColor: colors.lineSubtle }]}
+                    >
+                      <View style={[styles.suggIconBox, { backgroundColor: colors.surfaceSubtle }]}>
+                        <MapPin size={14} color={activeField === 'origin' ? colors.safe : colors.danger} />
+                      </View>
+                      <View style={styles.suggTextBox}>
+                        <Text style={[styles.suggTitle, { color: colors.ink }]} numberOfLines={1}>
+                          {item.name}
+                        </Text>
+                        <Text style={[styles.suggSub, { color: colors.muted }]} numberOfLines={1}>
+                          {item.subtitle || item.type || 'Delhi NCR Landmark'}
+                        </Text>
+                      </View>
+                    </TouchableOpacity>
+                  ))}
+                </ScrollView>
 
                 <TouchableOpacity
                   onPress={() => {
@@ -409,9 +451,9 @@ export default function MapScreen() {
                     setSearchResults([]);
                     Keyboard.dismiss();
                   }}
-                  style={styles.closeSuggestionsBtn}
+                  style={[styles.closeSuggestionsBtn, { borderTopWidth: 1, borderTopColor: colors.lineSubtle }]}
                 >
-                  <Text style={[styles.closeSuggestionsText, { color: colors.muted }]}>Cancel search</Text>
+                  <Text style={[styles.closeSuggestionsText, { color: colors.muted }]}>Close suggestions</Text>
                 </TouchableOpacity>
               </View>
             )}
@@ -836,8 +878,9 @@ const styles = StyleSheet.create({
   autocompleteSheet: {
     marginTop: 8,
     borderRadius: 18,
-    maxHeight: 220,
+    maxHeight: 280,
     overflow: 'hidden',
+    zIndex: 999,
   },
   suggestionItem: {
     flexDirection: 'row',

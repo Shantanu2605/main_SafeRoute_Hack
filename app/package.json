@@ -5,6 +5,7 @@
   "dependencies": {
     "@expo/ui": "~58.0.26",
     "@gorhom/bottom-sheet": "^5.2.14",
+    "@types/leaflet": "^1.9.23",
     "expo": "~58.0.22",
     "expo-av": "^16.0.8",
     "expo-battery": "^58.0.3",
@@ -30,6 +31,7 @@
     "expo-system-ui": "~58.0.7",
     "expo-task-manager": "^58.0.13",
     "expo-web-browser": "~58.0.7",
+    "leaflet": "^1.9.4",
     "lucide-react-native": "^1.66.0",
     "react": "19.3.0",
     "react-dom": "19.3.0",

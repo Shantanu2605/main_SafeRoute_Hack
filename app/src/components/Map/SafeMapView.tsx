@@ -409,20 +409,27 @@ export function SafeMapView({
     );
   }
 
-  // Interactive High-Fidelity SVG Route Canvas (Web & Cross-Platform with Mouse Scroll & Hovers)
-  const webInteractionProps =
-    Platform.OS === 'web'
-      ? ({
-          onWheel: handleWheel,
-          onMouseDown: handleMouseDown,
-          onMouseMove: handleMouseMove,
-          onMouseUp: handleMouseUp,
-          onMouseLeave: () => {
-            handleMouseUp();
-            setHovered(null);
-          },
-        } as any)
-      : {};
+  // Real Interactive Leaflet Map on Web (live street/satellite/dark tiles + real route polylines)
+  if (Platform.OS === 'web') {
+    const { WebLeafletMap } = require('./WebLeafletMap');
+    return (
+      <WebLeafletMap
+        origin={origin}
+        destination={destination}
+        selectedRoute={selectedRoute}
+        routes={routes}
+        currentLocation={currentLocation}
+        reports={reports}
+        isGpsTracking={isGpsTracking}
+        onLocateMe={onLocateMe}
+        isLocating={isLocating}
+        safeHavens={delhiSafeHavens}
+      />
+    );
+  }
+
+  // Interactive High-Fidelity SVG Route Canvas (Native Fallback)
+  const webInteractionProps = {};
 
   return (
     <View
