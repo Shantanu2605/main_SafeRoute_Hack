@@ -19,7 +19,7 @@ interface WebLeafletMapProps {
   safeHavens: { name: string; lat: number; lng: number; type: string }[];
 }
 
-type TileStyle = 'voyager' | 'osm' | 'satellite';
+type TileStyle = 'street' | 'osm' | 'satellite';
 
 function escapeHtml(str: string): string {
   return String(str)
@@ -61,7 +61,7 @@ export function WebLeafletMap({
   const userMarkerRef = useRef<any>(null);
   const lastFitKeyRef = useRef<string>('');
 
-  const [tileStyle, setTileStyle] = useState<TileStyle>('voyager');
+  const [tileStyle, setTileStyle] = useState<TileStyle>('street');
 
   // 1. Initialize Leaflet map once
   useEffect(() => {
@@ -123,32 +123,40 @@ export function WebLeafletMap({
     let url = '';
     let attribution = '';
     let maxZoom = 19;
+    let subdomains: string[] = [];
 
     if (tileStyle === 'satellite') {
       url = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
       attribution = 'Tiles &copy; Esri';
       maxZoom = 19;
     } else if (tileStyle === 'osm') {
-      url = 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
+      url = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
       attribution = '&copy; OpenStreetMap contributors';
       maxZoom = 19;
-    } else if (isDarkMode) {
-      url = 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png';
-      attribution = '&copy; OpenStreetMap &copy; CARTO';
-      maxZoom = 20;
     } else {
-      url = 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png';
-      attribution = '&copy; OpenStreetMap &copy; CARTO';
-      maxZoom = 20;
+      // Esri World Street Map — crisp Apple-Maps-like styling, 100% free, zero API key!
+      url = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}';
+      attribution = 'Tiles &copy; Esri &copy; OpenStreetMap';
+      maxZoom = 19;
     }
 
     const layer = L.tileLayer(url, {
       attribution,
       maxZoom,
-      subdomains: tileStyle === 'satellite' ? [] : ['a', 'b', 'c', 'd'],
+      subdomains,
     });
     layer.addTo(map);
     tileLayerRef.current = layer;
+
+    // Toggle dark-mode CSS filter on street/OSM tiles (no API key needed for dark map!)
+    const container = containerRef.current;
+    if (container) {
+      if (isDarkMode && tileStyle !== 'satellite') {
+        container.classList.add('sr-dark-tiles');
+      } else {
+        container.classList.remove('sr-dark-tiles');
+      }
+    }
   }, [isDarkMode, tileStyle]);
 
   // 3. Draw routes & safe havens & origin/destination pins
@@ -358,7 +366,7 @@ export function WebLeafletMap({
 
   const cycleTileStyle = () => {
     setTileStyle((prev) =>
-      prev === 'voyager' ? 'satellite' : prev === 'satellite' ? 'osm' : 'voyager'
+      prev === 'street' ? 'osm' : prev === 'osm' ? 'satellite' : 'street'
     );
   };
 
@@ -404,7 +412,7 @@ export function WebLeafletMap({
       >
         <Layers size={14} color={colors.signal} />
         <Text style={[styles.layerText, { color: colors.ink }]}>
-          {tileStyle === 'voyager' ? 'Map' : tileStyle === 'satellite' ? 'Satellite' : 'OSM'}
+          {tileStyle === 'street' ? 'Street' : tileStyle === 'osm' ? 'OSM' : 'Satellite'}
         </Text>
       </TouchableOpacity>
 
