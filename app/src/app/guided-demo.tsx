@@ -9,20 +9,11 @@ import {
   Linking,
 } from 'react-native';
 import { useRouter } from 'expo-router';
-import {
-  ArrowLeft,
-  Play,
-  RotateCcw,
-  CheckCircle2,
-  Navigation,
-  AlertTriangle,
-  Radio,
-  ExternalLink,
-  ShieldAlert,
-} from 'lucide-react-native';
-import { lightColors, darkColors, themeTokens } from '@/theme/tokens';
+import { ArrowLeft, Play } from 'lucide-react-native';
+import { lightColors, darkColors, getGlassStyle, themeTokens } from '@/theme/tokens';
 import { useTripStore, useUserStore } from '@/store';
 import { useSimulatorStore } from '@/store/simulator';
+import { LiquidBackdrop } from '@/components/ui/LiquidGlass';
 
 export default function GuidedDemoScreen() {
   const router = useRouter();
@@ -50,7 +41,7 @@ export default function GuidedDemoScreen() {
       step: 2,
       title: 'Active Trip HUD & Live Sharing',
       narration:
-        'A signed live tracking URL is immediately generated and dispatched to trusted contacts via SMS. The trip HUD displays real-time ETA, speed, and battery monitoring with a foreground service notification.',
+        'A signed live tracking URL is immediately generated and dispatched to trusted contacts via SMS. The trip HUD displays real-time ETA, speed, and battery monitoring.',
       actionLabel: 'Simulate Walk & Route Deviation',
       action: () => {
         sim.triggerDeviate();
@@ -61,10 +52,9 @@ export default function GuidedDemoScreen() {
       step: 3,
       title: 'Anomaly Detected & Check-In Trigger',
       narration:
-        'The anomaly engine detects a 260m perpendicular route deviation off the safe path. The app promotes from NORMAL to CHECK_IN, initiating the 30-second escalating countdown ring.',
+        'The anomaly engine detects a 260m perpendicular route deviation off the safe path. The app promotes from NORMAL to CHECK_IN, initiating the escalating countdown ring with vibration.',
       actionLabel: 'Simulate Check-In Timeout',
       action: () => {
-        // Trigger SOS escalation
         trip.triggerSOS('CHECK_IN_TIMEOUT_ESCALATION');
         setCurrentStep(4);
       },
@@ -73,7 +63,7 @@ export default function GuidedDemoScreen() {
       step: 4,
       title: 'Emergency SOS Broadcast',
       narration:
-        'When the check-in is unanswered (or if a duress PIN is entered), SafeRoute escalates to SOS: capturing GPS coordinates, recording 10s audio, notifying all 3 trusted contacts with tracking links, and alerting volunteers within 1 km.',
+        'When the check-in is unanswered (or if a duress PIN is entered), SafeRoute escalates to SOS: capturing GPS coordinates, notifying all trusted contacts via Email & SMS, and alerting volunteers within 1 km.',
       actionLabel: 'Open Public Web Live Tracking',
       action: () => {
         const url = trip.trackingUrl || 'http://localhost:8000/track/demo-local-token';
@@ -85,7 +75,7 @@ export default function GuidedDemoScreen() {
       step: 5,
       title: 'Public Web Live Tracking & 112 Dial',
       narration:
-        'Trusted contacts can view the live moving dot in their browser via WebSocket without needing to install the app or create an account. The page displays the 30-minute trail and a 1-tap "Call 112" button.',
+        'Trusted contacts can view the live moving dot in their browser via WebSocket without installing the app. The page displays the trail and a 1-tap "Call 112" button.',
       actionLabel: 'Resolve Emergency (Safe PIN)',
       action: async () => {
         await trip.cancelSOS('1234');
@@ -109,81 +99,86 @@ export default function GuidedDemoScreen() {
   const currentStepData = steps[currentStep - 1];
 
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: colors.paper }]}>
-      {/* Header */}
-      <View style={[styles.header, { backgroundColor: colors.surface, borderBottomColor: colors.line }]}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
-          <ArrowLeft size={22} color={colors.ink} />
+    <SafeAreaView style={styles.container}>
+      <LiquidBackdrop />
+
+      <View style={[getGlassStyle(isDarkMode, 'elevated'), styles.header]}>
+        <TouchableOpacity
+          onPress={() => router.back()}
+          style={[getGlassStyle(isDarkMode, 'pill'), styles.backBtn]}
+        >
+          <ArrowLeft size={18} color={colors.ink} />
         </TouchableOpacity>
         <Text style={[styles.headerTitle, { color: colors.ink }]}>Guided Demo Walkthrough</Text>
-        <View style={{ width: 22 }} />
+        <View style={{ width: 36 }} />
       </View>
 
       <ScrollView contentContainerStyle={styles.scrollBody} showsVerticalScrollIndicator={false}>
-        {/* Step Indicator */}
-        <View style={styles.stepsPillRow}>
-          {steps.map((s) => (
-            <View
-              key={s.step}
-              style={[
-                styles.stepDot,
-                {
-                  backgroundColor:
-                    s.step === currentStep
-                      ? colors.signal
-                      : s.step < currentStep
-                      ? colors.safe
-                      : colors.line,
-                },
-              ]}
-            />
-          ))}
-        </View>
-
-        {/* Current Step Card */}
-        <View style={[styles.narrationCard, { backgroundColor: colors.surface, borderColor: colors.line }]}>
-          <View style={[styles.stepBadge, { backgroundColor: colors.signalSubtle }]}>
-            <Text style={[styles.stepBadgeText, { color: colors.signal }]}>
-              STEP {currentStep} OF 6
-            </Text>
+        <View style={styles.contentMax}>
+          <View style={styles.stepsPillRow}>
+            {steps.map((s) => (
+              <View
+                key={s.step}
+                style={[
+                  styles.stepDot,
+                  {
+                    backgroundColor:
+                      s.step === currentStep
+                        ? colors.signal
+                        : s.step < currentStep
+                        ? colors.safe
+                        : colors.lineSubtle,
+                  },
+                ]}
+              />
+            ))}
           </View>
 
-          <Text style={[styles.stepTitle, { color: colors.ink }]}>{currentStepData.title}</Text>
-          <Text style={[styles.narrationText, { color: colors.muted }]}>
-            {currentStepData.narration}
-          </Text>
+          <View style={[getGlassStyle(isDarkMode, 'elevated'), styles.narrationCard]}>
+            <View style={[getGlassStyle(isDarkMode, 'signal'), styles.stepBadge]}>
+              <Text style={[styles.stepBadgeText, { color: colors.signal }]}>
+                STEP {currentStep} OF 6
+              </Text>
+            </View>
 
-          <View style={[styles.divider, { backgroundColor: colors.line }]} />
-
-          <TouchableOpacity
-            onPress={currentStepData.action}
-            style={[styles.actionBtn, { backgroundColor: colors.ink }]}
-            accessibilityRole="button"
-            accessibilityLabel={currentStepData.actionLabel}
-          >
-            <Play size={16} color="#ffffff" />
-            <Text style={styles.actionBtnText}>{currentStepData.actionLabel}</Text>
-          </TouchableOpacity>
-        </View>
-
-        {/* Live State Inspector Pill */}
-        <View style={[styles.stateInspector, { backgroundColor: colors.surfaceSubtle }]}>
-          <Text style={[styles.inspectorTitle, { color: colors.ink }]}>Live State Machine Inspector</Text>
-          <View style={styles.inspectorRow}>
-            <Text style={[styles.inspectorLabel, { color: colors.muted }]}>Current Status:</Text>
-            <Text style={[styles.inspectorVal, { color: colors.signal }]}>{trip.status}</Text>
-          </View>
-          <View style={styles.inspectorRow}>
-            <Text style={[styles.inspectorLabel, { color: colors.muted }]}>Active Route:</Text>
-            <Text style={[styles.inspectorVal, { color: colors.ink }]}>
-              {trip.selectedRoute?.title || 'Connaught Place to India Gate'}
+            <Text style={[styles.stepTitle, { color: colors.ink }]}>{currentStepData.title}</Text>
+            <Text style={[styles.narrationText, { color: colors.muted }]}>
+              {currentStepData.narration}
             </Text>
+
+            <View style={[styles.divider, { backgroundColor: colors.lineSubtle }]} />
+
+            <TouchableOpacity
+              onPress={currentStepData.action}
+              style={[styles.actionBtn, { backgroundColor: colors.signal }]}
+              accessibilityRole="button"
+              accessibilityLabel={currentStepData.actionLabel}
+            >
+              <Play size={16} color="#ffffff" />
+              <Text style={styles.actionBtnText}>{currentStepData.actionLabel}</Text>
+            </TouchableOpacity>
           </View>
-          <View style={styles.inspectorRow}>
-            <Text style={[styles.inspectorLabel, { color: colors.muted }]}>Telemetry:</Text>
-            <Text style={[styles.inspectorVal, { color: colors.ink }]}>
-              Speed {(trip.currentSpeed * 3.6).toFixed(1)} km/h • Battery {trip.batteryLevel}%
+
+          <View style={[getGlassStyle(isDarkMode, 'card'), styles.stateInspector]}>
+            <Text style={[styles.inspectorTitle, { color: colors.ink }]}>
+              Live State Machine Inspector
             </Text>
+            <View style={styles.inspectorRow}>
+              <Text style={[styles.inspectorLabel, { color: colors.muted }]}>Current Status</Text>
+              <Text style={[styles.inspectorVal, { color: colors.signal }]}>{trip.status}</Text>
+            </View>
+            <View style={styles.inspectorRow}>
+              <Text style={[styles.inspectorLabel, { color: colors.muted }]}>Active Route</Text>
+              <Text style={[styles.inspectorVal, { color: colors.ink }]}>
+                {trip.selectedRoute?.title || 'Connaught Place to India Gate'}
+              </Text>
+            </View>
+            <View style={styles.inspectorRow}>
+              <Text style={[styles.inspectorLabel, { color: colors.muted }]}>Telemetry</Text>
+              <Text style={[styles.inspectorVal, { color: colors.ink }]}>
+                {(trip.currentSpeed * 3.6).toFixed(1)} km/h • Battery {trip.batteryLevel}%
+              </Text>
+            </View>
           </View>
         </View>
       </ScrollView>
@@ -192,67 +187,67 @@ export default function GuidedDemoScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1 },
+  container: { flex: 1, position: 'relative' },
   header: {
+    marginTop: 10,
+    marginHorizontal: 14,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    borderBottomWidth: 1,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderRadius: 26,
+    zIndex: 20,
   },
-  backBtn: { padding: 4 },
-  headerTitle: { fontSize: 18, fontWeight: '700' },
-  scrollBody: { padding: 20, paddingBottom: 40 },
+  backBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  headerTitle: { fontSize: 17.5, fontWeight: '800', letterSpacing: -0.3 },
+  scrollBody: { padding: 18, paddingBottom: 48 },
+  contentMax: { width: '100%', maxWidth: 620, alignSelf: 'center' },
   stepsPillRow: {
     flexDirection: 'row',
     justifyContent: 'center',
     gap: 8,
     marginBottom: 20,
   },
-  stepDot: {
-    width: 28,
-    height: 6,
-    borderRadius: 3,
-  },
+  stepDot: { width: 30, height: 6, borderRadius: 3 },
   narrationCard: {
-    padding: 22,
-    borderRadius: themeTokens.radii.card,
-    borderWidth: 1,
-    marginBottom: 20,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.08,
-    shadowRadius: 10,
-    elevation: 4,
+    padding: 24,
+    borderRadius: 28,
+    marginBottom: 16,
   },
   stepBadge: {
     alignSelf: 'flex-start',
-    paddingHorizontal: 10,
+    paddingHorizontal: 11,
     paddingVertical: 4,
-    borderRadius: 6,
+    borderRadius: 999,
     marginBottom: 12,
   },
   stepBadgeText: { fontSize: 11, fontWeight: '800', letterSpacing: 0.5 },
-  stepTitle: { fontSize: 20, fontWeight: '800', marginBottom: 10 },
-  narrationText: { fontSize: 14, lineHeight: 22, marginBottom: 16 },
+  stepTitle: { fontSize: 22, fontWeight: '800', letterSpacing: -0.4, marginBottom: 10 },
+  narrationText: { fontSize: 14, lineHeight: 22, marginBottom: 14 },
   divider: { height: 1, marginVertical: 14 },
   actionBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    paddingVertical: 15,
-    borderRadius: themeTokens.radii.button,
+    paddingVertical: 14,
+    borderRadius: 999,
   },
-  actionBtnText: { color: '#ffffff', fontSize: 15, fontWeight: '700' },
+  actionBtnText: { color: '#ffffff', fontSize: 14.5, fontWeight: '700' },
   stateInspector: {
-    padding: 16,
-    borderRadius: 12,
-    gap: 8,
+    padding: 18,
+    borderRadius: themeTokens.radii.card,
+    gap: 9,
   },
-  inspectorTitle: { fontSize: 13, fontWeight: '700', marginBottom: 4 },
-  inspectorRow: { flexDirection: 'row', justifyContent: 'space-between' },
-  inspectorLabel: { fontSize: 12 },
-  inspectorVal: { fontSize: 12, fontWeight: '700' },
+  inspectorTitle: { fontSize: 14, fontWeight: '800', marginBottom: 4 },
+  inspectorRow: { flexDirection: 'row', justifyContent: 'space-between', gap: 12 },
+  inspectorLabel: { fontSize: 12.5 },
+  inspectorVal: { fontSize: 12.5, fontWeight: '700' },
 });

@@ -11,9 +11,10 @@ import {
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { ArrowLeft, MessageSquare, RefreshCw, Send, CheckCircle2, Share2, Mail } from 'lucide-react-native';
-import { lightColors, darkColors, themeTokens } from '@/theme/tokens';
+import { lightColors, darkColors, getGlassStyle, themeTokens } from '@/theme/tokens';
 import { useUserStore } from '@/store';
 import { api } from '@/services/api';
+import { LiquidBackdrop } from '@/components/ui/LiquidGlass';
 
 export default function SentMessagesScreen() {
   const router = useRouter();
@@ -33,14 +34,14 @@ export default function SentMessagesScreen() {
     if (logs && logs.length > 0) {
       setMessages(logs);
     } else {
-      // Fallback demo message records
       setMessages([
         {
           id: 'msg-1',
           recipient: '+919811122233',
           channel: 'SMS',
           status: 'MOCKED',
-          content: 'SafeRoute Alert: Ananya Sharma started a trip to India Gate in Delhi. Follow live: http://localhost:8000/track/demo-trip-token-ig-safe-02',
+          content:
+            'SafeRoute Alert: Ananya Sharma started a trip to India Gate in Delhi. Follow live: http://localhost:8000/track/demo-trip-token-ig-safe-02',
           created_at: new Date().toISOString(),
         },
         {
@@ -48,7 +49,8 @@ export default function SentMessagesScreen() {
           recipient: '+919877788899',
           channel: 'WHATSAPP',
           status: 'MOCKED',
-          content: 'EMERGENCY ALERT: Ananya Sharma has triggered an SOS alert in Delhi! Last location: (28.6139, 77.2090). Battery: 94%. Live link: http://localhost:8000/track/demo-sos-token - Call 112 if unreachable.',
+          content:
+            'EMERGENCY ALERT: Ananya Sharma has triggered an SOS alert in Delhi! Last location: (28.6139, 77.2090). Battery: 94%. Live link: http://localhost:8000/track/demo-sos-token - Call 112 if unreachable.',
           created_at: new Date(Date.now() - 3600000).toISOString(),
         },
       ]);
@@ -63,38 +65,43 @@ export default function SentMessagesScreen() {
   };
 
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: colors.paper }]}>
-      <View style={[styles.header, { backgroundColor: colors.surface, borderBottomColor: colors.line }]}>
+    <SafeAreaView style={styles.container}>
+      <LiquidBackdrop />
+
+      <View style={[getGlassStyle(isDarkMode, 'elevated'), styles.header]}>
         <TouchableOpacity
           onPress={() => router.back()}
-          style={styles.backBtn}
+          style={[getGlassStyle(isDarkMode, 'pill'), styles.iconBtn]}
           accessibilityLabel="Go back"
         >
-          <ArrowLeft size={22} color={colors.ink} />
+          <ArrowLeft size={18} color={colors.ink} />
         </TouchableOpacity>
 
         <Text style={[styles.headerTitle, { color: colors.ink }]}>Sent Emergency Alerts</Text>
 
-        <TouchableOpacity onPress={loadMessages} style={styles.refreshBtn}>
-          <RefreshCw size={18} color={colors.signal} />
+        <TouchableOpacity
+          onPress={loadMessages}
+          style={[getGlassStyle(isDarkMode, 'pill'), styles.iconBtn]}
+        >
+          <RefreshCw size={16} color={colors.signal} />
         </TouchableOpacity>
       </View>
 
-      <View style={[styles.banner, { backgroundColor: colors.surfaceSubtle }]}>
-        <Text style={[styles.bannerText, { color: colors.muted }]}>
-          SafeRoute logs all outgoing SMS, WhatsApp, and push alerts. In demo mode, alerts are mocked and stored here without Twilio charges.
-        </Text>
-      </View>
+      <ScrollView contentContainerStyle={styles.scrollBody} showsVerticalScrollIndicator={false}>
+        <View style={styles.contentMax}>
+          <View style={[getGlassStyle(isDarkMode, 'subtle'), styles.banner]}>
+            <Text style={[styles.bannerText, { color: colors.muted }]}>
+              SafeRoute logs outgoing SMS, Email, WhatsApp, and push alerts locally and via backend.
+            </Text>
+          </View>
 
-      {loading ? (
-        <View style={styles.centerLoading}>
-          <ActivityIndicator size="large" color={colors.signal} />
-        </View>
-      ) : (
-        <ScrollView contentContainerStyle={styles.scrollBody} showsVerticalScrollIndicator={false}>
-          {messages.length === 0 ? (
+          {loading ? (
+            <View style={styles.centerLoading}>
+              <ActivityIndicator size="large" color={colors.signal} />
+            </View>
+          ) : messages.length === 0 ? (
             <View style={styles.emptyState}>
-              <MessageSquare size={48} color={colors.muted} />
+              <MessageSquare size={46} color={colors.muted} />
               <Text style={[styles.emptyTitle, { color: colors.ink }]}>No Messages Sent Yet</Text>
               <Text style={[styles.emptySub, { color: colors.muted }]}>
                 Starting a trip or triggering an emergency SOS will dispatch alerts to your trusted contacts.
@@ -102,18 +109,17 @@ export default function SentMessagesScreen() {
             </View>
           ) : (
             messages.map((m) => (
-              <View
-                key={m.id}
-                style={[styles.msgCard, { backgroundColor: colors.surface, borderColor: colors.line }]}
-              >
+              <View key={m.id} style={[getGlassStyle(isDarkMode, 'card'), styles.msgCard]}>
                 <View style={styles.cardHeader}>
                   <View style={styles.recipientWrap}>
-                    {m.channel === 'EMAIL' ? (
-                      <Mail size={14} color={colors.signal} />
-                    ) : (
-                      <Send size={14} color={colors.signal} />
-                    )}
-                    <Text style={[styles.recipientText, { color: colors.ink }]}>
+                    <View style={[styles.channelIcon, { backgroundColor: colors.signalSubtle }]}>
+                      {m.channel === 'EMAIL' ? (
+                        <Mail size={13} color={colors.signal} />
+                      ) : (
+                        <Send size={13} color={colors.signal} />
+                      )}
+                    </View>
+                    <Text style={[styles.recipientText, { color: colors.ink }]} numberOfLines={1}>
                       {m.recipient_name ? `${m.recipient_name} (${m.recipient})` : m.recipient}
                     </Text>
                   </View>
@@ -122,7 +128,7 @@ export default function SentMessagesScreen() {
                       <Text style={[styles.channelText, { color: colors.ink }]}>{m.channel}</Text>
                     </View>
                     <View style={[styles.statusBadge, { backgroundColor: colors.safeSubtle }]}>
-                      <CheckCircle2 size={12} color={colors.safe} />
+                      <CheckCircle2 size={11} color={colors.safe} />
                       <Text style={[styles.statusText, { color: colors.safe }]}>{m.status}</Text>
                     </View>
                   </View>
@@ -130,7 +136,7 @@ export default function SentMessagesScreen() {
 
                 <Text style={[styles.messageContent, { color: colors.ink }]}>{m.content}</Text>
 
-                <View style={[styles.cardDivider, { backgroundColor: colors.line }]} />
+                <View style={[styles.cardDivider, { backgroundColor: colors.lineSubtle }]} />
 
                 <View style={styles.cardFooter}>
                   <Text style={[styles.timeText, { color: colors.muted }]}>
@@ -138,71 +144,90 @@ export default function SentMessagesScreen() {
                   </Text>
                   <TouchableOpacity
                     onPress={() => handleShareMessage(m.content)}
-                    style={styles.shareBtn}
+                    style={[getGlassStyle(isDarkMode, 'pill'), styles.shareBtn]}
                   >
-                    <Share2 size={14} color={colors.signal} />
+                    <Share2 size={13} color={colors.signal} />
                     <Text style={[styles.shareText, { color: colors.signal }]}>Share</Text>
                   </TouchableOpacity>
                 </View>
               </View>
             ))
           )}
-        </ScrollView>
-      )}
+        </View>
+      </ScrollView>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1 },
+  container: { flex: 1, position: 'relative' },
   header: {
+    marginTop: 10,
+    marginHorizontal: 14,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    borderBottomWidth: 1,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderRadius: 26,
+    zIndex: 20,
   },
-  backBtn: { padding: 4 },
-  headerTitle: { fontSize: 18, fontWeight: '700' },
-  refreshBtn: { padding: 4 },
-  banner: { padding: 12, paddingHorizontal: 16 },
+  iconBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  headerTitle: { fontSize: 17.5, fontWeight: '800', letterSpacing: -0.3 },
+  scrollBody: { padding: 16, paddingBottom: 48 },
+  contentMax: { width: '100%', maxWidth: 680, alignSelf: 'center' },
+  banner: { padding: 12, borderRadius: 16, marginBottom: 14 },
   bannerText: { fontSize: 12, lineHeight: 17 },
-  centerLoading: { flex: 1, justifyContent: 'center', alignItems: 'center' },
-  scrollBody: { padding: 16, paddingBottom: 40 },
+  centerLoading: { paddingVertical: 60, justifyContent: 'center', alignItems: 'center' },
   emptyState: { alignItems: 'center', paddingVertical: 60 },
   emptyTitle: { fontSize: 18, fontWeight: '700', marginTop: 16 },
   emptySub: { fontSize: 13, textAlign: 'center', marginTop: 6, paddingHorizontal: 40, lineHeight: 18 },
-  msgCard: {
-    padding: 16,
-    borderRadius: themeTokens.radii.card,
-    borderWidth: 1,
-    marginBottom: 14,
-  },
+  msgCard: { padding: 16, borderRadius: themeTokens.radii.card, marginBottom: 14 },
   cardHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 8,
     marginBottom: 10,
   },
-  recipientWrap: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  recipientText: { fontSize: 14, fontWeight: '700' },
+  recipientWrap: { flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 },
+  channelIcon: {
+    width: 26,
+    height: 26,
+    borderRadius: 9,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  recipientText: { fontSize: 13.5, fontWeight: '700', flex: 1 },
   badgeRow: { flexDirection: 'row', gap: 6 },
-  channelBadge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6 },
-  channelText: { fontSize: 11, fontWeight: '700' },
+  channelBadge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999 },
+  channelText: { fontSize: 10.5, fontWeight: '700' },
   statusBadge: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
     paddingHorizontal: 8,
     paddingVertical: 3,
-    borderRadius: 6,
+    borderRadius: 999,
   },
-  statusText: { fontSize: 11, fontWeight: '700' },
+  statusText: { fontSize: 10.5, fontWeight: '700' },
   messageContent: { fontSize: 13, lineHeight: 19 },
   cardDivider: { height: 1, marginVertical: 10 },
   cardFooter: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  timeText: { fontSize: 11 },
-  shareBtn: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  shareText: { fontSize: 12, fontWeight: '600' },
+  timeText: { fontSize: 11.5 },
+  shareBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 11,
+    paddingVertical: 5,
+    borderRadius: 999,
+  },
+  shareText: { fontSize: 12, fontWeight: '700' },
 });

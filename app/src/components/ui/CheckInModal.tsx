@@ -1,8 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, Modal, TouchableOpacity, ScrollView } from 'react-native';
+import { View, Text, StyleSheet, Modal, TouchableOpacity, Platform } from 'react-native';
 import * as Haptics from 'expo-haptics';
-import { AlertTriangle, AlertCircle, ShieldAlert, Check, Phone } from 'lucide-react-native';
-import { lightColors, darkColors } from '@/theme/tokens';
+import { AlertTriangle, AlertCircle, ShieldAlert } from 'lucide-react-native';
+import { lightColors, darkColors, getGlassStyle } from '@/theme/tokens';
 import { useTripStore, useUserStore } from '@/store';
 import { stopEmergencyVibration } from '@/services/alert';
 
@@ -74,47 +74,53 @@ export function CheckInModal() {
 
   if (!isVisible && !toastMessage) return null;
 
-  // Format contacts summary string
   const contactNames = contacts.map((c) => c.name).slice(0, 3).join(', ');
   const moreCount = contacts.length > 3 ? ` +${contacts.length - 3} more` : '';
 
   return (
     <Modal visible={isVisible} animationType="fade" transparent={true}>
-      <View style={styles.backdrop}>
-        <View style={[styles.container, { backgroundColor: colors.surface }]}>
-          {/* Header */}
-          <View style={[styles.headerBadge, { backgroundColor: colors.dangerSubtle }]}>
-            <AlertTriangle size={22} color={colors.danger} />
+      <View
+        style={[
+          styles.backdrop,
+          Platform.OS === 'web'
+            ? ({ backdropFilter: 'blur(20px)', WebkitBackdropFilter: 'blur(20px)' } as any)
+            : null,
+        ]}
+      >
+        <View style={[getGlassStyle(isDarkMode, 'elevated'), styles.container]}>
+          {/* Header Badge */}
+          <View style={[getGlassStyle(isDarkMode, 'danger'), styles.headerBadge]}>
+            <AlertTriangle size={18} color={colors.danger} />
             <Text style={[styles.badgeText, { color: colors.danger }]}>ANOMALY DETECTED</Text>
           </View>
 
-          <Text style={[styles.title, { color: colors.ink }]}>Safety Check-In Required</Text>
+          <Text style={[styles.title, { color: colors.ink }]}>Safety Check-In</Text>
           <Text style={[styles.subtitle, { color: colors.muted }]}>
             {anomalyReason || 'Route deviation or unusual stationary stop detected.'}
           </Text>
 
           {/* Prominent Emergency Warning Notice */}
-          <View style={[styles.warningNoticeBox, { backgroundColor: colors.surfaceSubtle, borderColor: colors.line }]}>
-            <ShieldAlert size={18} color={colors.danger} style={{ marginTop: 2 }} />
+          <View style={[getGlassStyle(isDarkMode, 'subtle'), styles.warningNoticeBox]}>
+            <ShieldAlert size={18} color={colors.danger} style={{ marginTop: 1 }} />
             <Text style={[styles.warningNoticeText, { color: colors.ink }]}>
-              An emergency SOS message will be automatically sent to your trusted contacts (
+              An SOS alert will be sent to your trusted contacts (
               <Text style={{ fontWeight: '700', color: colors.signal }}>
                 {contactNames}
                 {moreCount}
               </Text>
               ) via <Text style={{ fontWeight: '700' }}>Email & SMS</Text> in{' '}
-              <Text style={{ fontWeight: '800', color: colors.danger }}>{countdown}s</Text> if you do not enter your Safety Code!
+              <Text style={{ fontWeight: '800', color: colors.danger }}>{countdown}s</Text> unless you enter your Safety Code.
             </Text>
           </View>
 
-          {/* Deliberate Countdown Ring */}
+          {/* Countdown Ring */}
           <View style={styles.countdownRingContainer}>
             <View
               style={[
                 styles.countdownRing,
                 {
                   borderColor: countdown <= 15 ? colors.danger : colors.caution,
-                  backgroundColor: isDarkMode ? colors.surfaceSubtle : '#fffaf0',
+                  backgroundColor: countdown <= 15 ? colors.dangerSubtle : colors.cautionSubtle,
                 },
               ]}
             >
@@ -126,7 +132,7 @@ export function CheckInModal() {
               >
                 {countdown}
               </Text>
-              <Text style={[styles.countdownLabel, { color: colors.muted }]}>sec remaining</Text>
+              <Text style={[styles.countdownLabel, { color: colors.muted }]}>sec left</Text>
             </View>
           </View>
 
@@ -139,12 +145,8 @@ export function CheckInModal() {
                   styles.pinDot,
                   {
                     backgroundColor:
-                      idx < enteredPin.length
-                        ? colors.signal
-                        : isDarkMode
-                        ? colors.surfaceSubtle
-                        : colors.line,
-                    borderColor: colors.line,
+                      idx < enteredPin.length ? colors.signal : 'transparent',
+                    borderColor: idx < enteredPin.length ? colors.signal : colors.muted,
                   },
                 ]}
               />
@@ -159,7 +161,7 @@ export function CheckInModal() {
             </Text>
           )}
 
-          {/* Numeric Keypad */}
+          {/* Glass Numeric Keypad */}
           <View style={styles.keypad}>
             {[['1', '2', '3'], ['4', '5', '6'], ['7', '8', '9'], ['', '0', '⌫']].map(
               (row, rowIdx) => (
@@ -173,7 +175,7 @@ export function CheckInModal() {
                         <TouchableOpacity
                           key={colIdx}
                           onPress={handleBackspace}
-                          style={[styles.keypadBtn, { backgroundColor: colors.surfaceSubtle }]}
+                          style={[getGlassStyle(isDarkMode, 'subtle'), styles.keypadBtn]}
                           accessibilityLabel="Delete digit"
                         >
                           <Text style={[styles.keypadBtnText, { color: colors.ink }]}>⌫</Text>
@@ -184,7 +186,7 @@ export function CheckInModal() {
                       <TouchableOpacity
                         key={colIdx}
                         onPress={() => handleKeyPress(btn)}
-                        style={[styles.keypadBtn, { backgroundColor: colors.surfaceSubtle }]}
+                        style={[getGlassStyle(isDarkMode, 'pill'), styles.keypadBtn]}
                         accessibilityLabel={`Digit ${btn}`}
                       >
                         <Text style={[styles.keypadBtnText, { color: colors.ink }]}>{btn}</Text>
@@ -203,8 +205,8 @@ export function CheckInModal() {
             accessibilityRole="button"
             accessibilityLabel="I need help now. Triggers emergency SOS immediately."
           >
-            <AlertCircle size={20} color="#ffffff" />
-            <Text style={styles.emergencyHelpText}>I need help now (Send SOS Immediately)</Text>
+            <AlertCircle size={18} color="#ffffff" />
+            <Text style={styles.emergencyHelpText}>I need help now (Send SOS)</Text>
           </TouchableOpacity>
         </View>
       </View>
@@ -215,22 +217,17 @@ export function CheckInModal() {
 const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
-    backgroundColor: 'rgba(27, 31, 59, 0.85)',
+    backgroundColor: 'rgba(6, 9, 20, 0.56)',
     justifyContent: 'center',
     alignItems: 'center',
-    padding: 16,
+    padding: 18,
   },
   container: {
     width: '100%',
     maxWidth: 400,
-    borderRadius: 24,
-    padding: 20,
+    borderRadius: 32,
+    padding: 22,
     alignItems: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.35,
-    shadowRadius: 20,
-    elevation: 10,
   },
   headerBadge: {
     flexDirection: 'row',
@@ -238,17 +235,18 @@ const styles = StyleSheet.create({
     gap: 6,
     paddingHorizontal: 14,
     paddingVertical: 6,
-    borderRadius: 20,
-    marginBottom: 8,
+    borderRadius: 999,
+    marginBottom: 10,
   },
   badgeText: {
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: '800',
-    letterSpacing: 0.5,
+    letterSpacing: 0.6,
   },
   title: {
-    fontSize: 20,
+    fontSize: 22,
     fontWeight: '800',
+    letterSpacing: -0.4,
     textAlign: 'center',
     marginBottom: 4,
   },
@@ -256,15 +254,14 @@ const styles = StyleSheet.create({
     fontSize: 13,
     textAlign: 'center',
     marginBottom: 12,
-    paddingHorizontal: 10,
+    paddingHorizontal: 8,
   },
   warningNoticeBox: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: 8,
-    borderWidth: 1,
-    borderRadius: 12,
-    padding: 10,
+    borderRadius: 16,
+    padding: 12,
     marginBottom: 14,
     width: '100%',
   },
@@ -278,9 +275,9 @@ const styles = StyleSheet.create({
     marginBottom: 14,
   },
   countdownRing: {
-    width: 88,
-    height: 88,
-    borderRadius: 44,
+    width: 86,
+    height: 86,
+    borderRadius: 43,
     borderWidth: 4,
     justifyContent: 'center',
     alignItems: 'center',
@@ -288,31 +285,32 @@ const styles = StyleSheet.create({
   countdownNumber: {
     fontSize: 28,
     fontWeight: '900',
+    letterSpacing: -0.5,
   },
   countdownLabel: {
-    fontSize: 9,
+    fontSize: 9.5,
     fontWeight: '700',
     textTransform: 'uppercase',
   },
   pinDisplayRow: {
     flexDirection: 'row',
-    gap: 12,
+    gap: 14,
     marginBottom: 8,
   },
   pinDot: {
     width: 14,
     height: 14,
     borderRadius: 7,
-    borderWidth: 1,
+    borderWidth: 1.5,
   },
   errorText: {
     fontSize: 12,
     fontWeight: '700',
-    marginBottom: 8,
+    marginBottom: 10,
   },
   pinInstruction: {
     fontSize: 12,
-    marginBottom: 8,
+    marginBottom: 10,
   },
   keypad: {
     width: '100%',
@@ -321,13 +319,13 @@ const styles = StyleSheet.create({
   },
   keypadRow: {
     flexDirection: 'row',
-    gap: 8,
+    gap: 10,
     justifyContent: 'center',
   },
   keypadBtn: {
     flex: 1,
-    height: 46,
-    borderRadius: 12,
+    height: 48,
+    borderRadius: 999,
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -344,8 +342,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    paddingVertical: 12,
-    borderRadius: 14,
+    paddingVertical: 14,
+    borderRadius: 999,
   },
   emergencyHelpText: {
     color: '#ffffff',

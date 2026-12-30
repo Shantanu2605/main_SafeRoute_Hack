@@ -1,9 +1,9 @@
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
-import { Clock, Navigation, AlertTriangle, CheckCircle2 } from 'lucide-react-native';
+import { Clock, Navigation, AlertTriangle, CheckCircle2, ChevronRight } from 'lucide-react-native';
 import { RouteAlternative } from '@/services/api';
 import { ScoreRing } from '@/components/ui/ScoreRing';
-import { lightColors, darkColors, themeTokens } from '@/theme/tokens';
+import { lightColors, darkColors, getGlassStyle, themeTokens } from '@/theme/tokens';
 import { useUserStore } from '@/store';
 
 interface RouteCardProps {
@@ -22,14 +22,14 @@ export function RouteCard({ route, isSelected, onSelect, onOpenDetails }: RouteC
 
   return (
     <TouchableOpacity
-      activeOpacity={0.88}
+      activeOpacity={0.86}
       onPress={onSelect}
       style={[
+        getGlassStyle(isDarkMode, isSelected ? 'signal' : 'subtle'),
         styles.card,
         {
-          backgroundColor: isDarkMode ? colors.surface : colors.surface,
           borderColor: isSelected ? colors.signal : colors.line,
-          borderWidth: isSelected ? 2 : 1,
+          borderWidth: isSelected ? 1.5 : 1,
         },
       ]}
       accessibilityRole="button"
@@ -41,8 +41,8 @@ export function RouteCard({ route, isSelected, onSelect, onOpenDetails }: RouteC
             <Text style={[styles.title, { color: colors.ink }]}>{route.title}</Text>
             {isSelected && (
               <View style={[styles.selectedBadge, { backgroundColor: colors.signal }]}>
-                <CheckCircle2 size={12} color="#ffffff" />
-                <Text style={styles.selectedBadgeText}>Selected</Text>
+                <CheckCircle2 size={11} color="#ffffff" />
+                <Text style={styles.selectedBadgeText}>Active</Text>
               </View>
             )}
           </View>
@@ -50,42 +50,41 @@ export function RouteCard({ route, isSelected, onSelect, onOpenDetails }: RouteC
             {route.one_line_reason}
           </Text>
         </View>
-        <ScoreRing score={route.safety_score} size={52} strokeWidth={4} />
+        <ScoreRing score={route.safety_score} size={50} strokeWidth={4} />
       </View>
 
-      <View style={[styles.metricsDivider, { backgroundColor: colors.line }]} />
+      <View style={[styles.metricsDivider, { backgroundColor: colors.lineSubtle }]} />
 
       <View style={styles.footerRow}>
         <View style={styles.metricGroup}>
-          <View style={styles.metricItem}>
-            <Clock size={15} color={colors.muted} />
-            <Text style={[styles.metricText, { color: colors.ink }]}>{durationMin} mins</Text>
+          <View style={[styles.metricPill, { backgroundColor: colors.surfaceSubtle }]}>
+            <Clock size={13} color={colors.muted} />
+            <Text style={[styles.metricText, { color: colors.ink }]}>{durationMin} min</Text>
           </View>
-          <View style={styles.metricItem}>
-            <Navigation size={15} color={colors.muted} />
+          <View style={[styles.metricPill, { backgroundColor: colors.surfaceSubtle }]}>
+            <Navigation size={13} color={colors.muted} />
             <Text style={[styles.metricText, { color: colors.ink }]}>{distanceKm} km</Text>
           </View>
         </View>
 
         <TouchableOpacity
           onPress={onOpenDetails}
+          style={styles.detailsBtn}
           hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
         >
           <Text style={[styles.detailsLink, { color: colors.signal }]}>Breakdown</Text>
+          <ChevronRight size={14} color={colors.signal} />
         </TouchableOpacity>
       </View>
 
       {route.weakest_stretch && (
         <View
           style={[
+            getGlassStyle(isDarkMode, 'caution'),
             styles.weakStretchBanner,
-            {
-              backgroundColor: colors.cautionSubtle,
-              borderColor: colors.caution,
-            },
           ]}
         >
-          <AlertTriangle size={14} color={colors.caution} />
+          <AlertTriangle size={13} color={colors.caution} />
           <Text style={[styles.weakStretchText, { color: colors.ink }]} numberOfLines={1}>
             {route.weakest_stretch.reason}
           </Text>
@@ -98,13 +97,8 @@ export function RouteCard({ route, isSelected, onSelect, onOpenDetails }: RouteC
 const styles = StyleSheet.create({
   card: {
     borderRadius: themeTokens.radii.card,
-    padding: 16,
-    marginBottom: 12,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 6,
-    elevation: 2,
+    padding: 15,
+    marginBottom: 10,
   },
   headerRow: {
     flexDirection: 'row',
@@ -120,9 +114,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
     marginBottom: 4,
+    flexWrap: 'wrap',
   },
   title: {
-    fontSize: 17,
+    fontSize: 16,
     fontWeight: '700',
     letterSpacing: -0.3,
   },
@@ -132,21 +127,22 @@ const styles = StyleSheet.create({
     gap: 4,
     paddingHorizontal: 8,
     paddingVertical: 2,
-    borderRadius: 12,
+    borderRadius: 999,
   },
   selectedBadgeText: {
     color: '#ffffff',
-    fontSize: 11,
-    fontWeight: '600',
+    fontSize: 10,
+    fontWeight: '700',
+    letterSpacing: 0.2,
   },
   reason: {
-    fontSize: 13,
-    lineHeight: 18,
+    fontSize: 12.5,
+    lineHeight: 17,
     marginTop: 2,
   },
   metricsDivider: {
     height: 1,
-    marginVertical: 12,
+    marginVertical: 10,
   },
   footerRow: {
     flexDirection: 'row',
@@ -155,21 +151,28 @@ const styles = StyleSheet.create({
   },
   metricGroup: {
     flexDirection: 'row',
-    gap: 16,
+    gap: 8,
   },
-  metricItem: {
+  metricPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
+    gap: 4,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 999,
   },
   metricText: {
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '600',
   },
+  detailsBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+  },
   detailsLink: {
-    fontSize: 13,
-    fontWeight: '600',
-    textDecorationLine: 'underline',
+    fontSize: 12.5,
+    fontWeight: '700',
   },
   weakStretchBanner: {
     flexDirection: 'row',
@@ -177,13 +180,12 @@ const styles = StyleSheet.create({
     gap: 6,
     paddingHorizontal: 10,
     paddingVertical: 6,
-    borderRadius: 8,
-    borderWidth: 1,
+    borderRadius: 12,
     marginTop: 10,
   },
   weakStretchText: {
-    fontSize: 12,
-    fontWeight: '500',
+    fontSize: 11.5,
+    fontWeight: '600',
     flex: 1,
   },
 });

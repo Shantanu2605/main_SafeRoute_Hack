@@ -1,10 +1,11 @@
 import React from 'react';
 import { View, Text, StyleSheet, ScrollView, SafeAreaView, TouchableOpacity } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Navigation, Clock, ShieldCheck, MessageSquare, ArrowRight, CheckCircle2 } from 'lucide-react-native';
+import { Navigation, Clock, MessageSquare, CheckCircle2 } from 'lucide-react-native';
 import { ScoreRing } from '@/components/ui/ScoreRing';
 import { TripHUD } from '@/components/ui/TripHUD';
-import { lightColors, darkColors, themeTokens } from '@/theme/tokens';
+import { LiquidBackdrop } from '@/components/ui/LiquidGlass';
+import { lightColors, darkColors, getGlassStyle, themeTokens } from '@/theme/tokens';
 import { useTripStore, useUserStore } from '@/store';
 
 export default function TripsScreen() {
@@ -14,7 +15,6 @@ export default function TripsScreen() {
   const status = useTripStore((s) => s.status);
   const isTripActive = status === 'ACTIVE';
 
-  // Demo past trips
   const pastTrips = [
     {
       id: 'past-1',
@@ -41,66 +41,70 @@ export default function TripsScreen() {
   ];
 
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: colors.paper }]}>
-      <View style={[styles.header, { backgroundColor: colors.surface, borderBottomColor: colors.line }]}>
-        <Text style={[styles.headerTitle, { color: colors.ink }]}>My Trips</Text>
+    <SafeAreaView style={styles.container}>
+      <LiquidBackdrop />
+
+      <View style={[getGlassStyle(isDarkMode, 'elevated'), styles.header]}>
+        <View>
+          <Text style={[styles.headerTitle, { color: colors.ink }]}>My Trips</Text>
+          <Text style={[styles.headerSub, { color: colors.muted }]}>Safe journey history & telemetry</Text>
+        </View>
         <TouchableOpacity
           onPress={() => router.push('/sent-messages')}
-          style={[styles.messageLogBtn, { backgroundColor: colors.surfaceSubtle }]}
+          style={[getGlassStyle(isDarkMode, 'pill'), styles.messageLogBtn]}
           accessibilityLabel="View sent alert messages log"
         >
-          <MessageSquare size={16} color={colors.signal} />
+          <MessageSquare size={15} color={colors.signal} />
           <Text style={[styles.messageLogText, { color: colors.signal }]}>Sent Alerts</Text>
         </TouchableOpacity>
       </View>
 
       <ScrollView contentContainerStyle={styles.scrollBody} showsVerticalScrollIndicator={false}>
-        {/* Active Journey Card */}
-        {isTripActive && (
-          <View style={styles.section}>
-            <Text style={[styles.sectionHeading, { color: colors.signal }]}>ACTIVE JOURNEY IN PROGRESS</Text>
-            <TripHUD />
-          </View>
-        )}
-
-        {/* Past Trips History */}
-        <View style={styles.section}>
-          <Text style={[styles.sectionHeading, { color: colors.ink }]}>Completed Trips</Text>
-
-          {pastTrips.map((trip) => (
-            <View
-              key={trip.id}
-              style={[styles.tripCard, { backgroundColor: colors.surface, borderColor: colors.line }]}
-            >
-              <View style={styles.cardHeader}>
-                <View style={styles.destMeta}>
-                  <Text style={[styles.tripDate, { color: colors.muted }]}>{trip.date}</Text>
-                  <Text style={[styles.tripDest, { color: colors.ink }]}>{trip.destination}</Text>
-                  <Text style={[styles.tripOrigin, { color: colors.muted }]}>From {trip.origin}</Text>
-                </View>
-                <ScoreRing score={trip.safetyScore} size={48} strokeWidth={4} />
-              </View>
-
-              <View style={[styles.divider, { backgroundColor: colors.line }]} />
-
-              <View style={styles.cardMetrics}>
-                <View style={styles.metricItem}>
-                  <Clock size={14} color={colors.muted} />
-                  <Text style={[styles.metricText, { color: colors.ink }]}>{trip.durationMin} mins</Text>
-                </View>
-                <View style={styles.metricItem}>
-                  <Navigation size={14} color={colors.muted} />
-                  <Text style={[styles.metricText, { color: colors.ink }]}>{trip.distanceKm} km</Text>
-                </View>
-                <View style={styles.metricItem}>
-                  <CheckCircle2 size={14} color={colors.safe} />
-                  <Text style={[styles.metricText, { color: colors.safe }]}>Arrived Safely</Text>
-                </View>
-              </View>
-
-              <Text style={[styles.summaryText, { color: colors.muted }]}>{trip.summary}</Text>
+        <View style={styles.contentMax}>
+          {isTripActive && (
+            <View style={styles.section}>
+              <Text style={[styles.sectionHeading, { color: colors.signal }]}>
+                Active Journey in Progress
+              </Text>
+              <TripHUD />
             </View>
-          ))}
+          )}
+
+          <View style={styles.section}>
+            <Text style={[styles.sectionHeading, { color: colors.muted }]}>Completed Trips</Text>
+
+            {pastTrips.map((trip) => (
+              <View key={trip.id} style={[getGlassStyle(isDarkMode, 'card'), styles.tripCard]}>
+                <View style={styles.cardHeader}>
+                  <View style={styles.destMeta}>
+                    <Text style={[styles.tripDate, { color: colors.muted }]}>{trip.date}</Text>
+                    <Text style={[styles.tripDest, { color: colors.ink }]}>{trip.destination}</Text>
+                    <Text style={[styles.tripOrigin, { color: colors.muted }]}>From {trip.origin}</Text>
+                  </View>
+                  <ScoreRing score={trip.safetyScore} size={48} strokeWidth={4} />
+                </View>
+
+                <View style={[styles.divider, { backgroundColor: colors.lineSubtle }]} />
+
+                <View style={styles.cardMetrics}>
+                  <View style={[styles.metricPill, { backgroundColor: colors.surfaceSubtle }]}>
+                    <Clock size={13} color={colors.muted} />
+                    <Text style={[styles.metricText, { color: colors.ink }]}>{trip.durationMin} min</Text>
+                  </View>
+                  <View style={[styles.metricPill, { backgroundColor: colors.surfaceSubtle }]}>
+                    <Navigation size={13} color={colors.muted} />
+                    <Text style={[styles.metricText, { color: colors.ink }]}>{trip.distanceKm} km</Text>
+                  </View>
+                  <View style={[styles.metricPill, { backgroundColor: colors.safeSubtle }]}>
+                    <CheckCircle2 size={13} color={colors.safe} />
+                    <Text style={[styles.metricText, { color: colors.safe }]}>Arrived Safely</Text>
+                  </View>
+                </View>
+
+                <Text style={[styles.summaryText, { color: colors.muted }]}>{trip.summary}</Text>
+              </View>
+            ))}
+          </View>
         </View>
       </ScrollView>
     </SafeAreaView>
@@ -108,98 +112,70 @@ export default function TripsScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
+  container: { flex: 1, position: 'relative' },
   header: {
-    paddingHorizontal: 20,
-    paddingVertical: 16,
+    marginTop: 10,
+    marginHorizontal: 14,
+    paddingHorizontal: 18,
+    paddingVertical: 14,
+    borderRadius: 26,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    borderBottomWidth: 1,
+    zIndex: 20,
   },
-  headerTitle: {
-    fontSize: 22,
-    fontWeight: '800',
-  },
+  headerTitle: { fontSize: 22, fontWeight: '800', letterSpacing: -0.4 },
+  headerSub: { fontSize: 12, marginTop: 1 },
   messageLogBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 8,
+    paddingHorizontal: 13,
+    paddingVertical: 7,
+    borderRadius: 999,
   },
-  messageLogText: {
-    fontSize: 13,
-    fontWeight: '700',
-  },
-  scrollBody: {
-    padding: 20,
-    paddingBottom: 40,
-  },
-  section: {
-    marginBottom: 24,
-  },
+  messageLogText: { fontSize: 12.5, fontWeight: '700' },
+  scrollBody: { padding: 16, paddingBottom: 112 },
+  contentMax: { width: '100%', maxWidth: 680, alignSelf: 'center' },
+  section: { marginBottom: 22 },
   sectionHeading: {
-    fontSize: 13,
-    fontWeight: '700',
-    letterSpacing: 0.5,
-    marginBottom: 12,
+    fontSize: 11.5,
+    fontWeight: '800',
+    letterSpacing: 0.7,
+    marginBottom: 10,
+    marginLeft: 4,
     textTransform: 'uppercase',
   },
   tripCard: {
     borderRadius: themeTokens.radii.card,
-    padding: 16,
-    borderWidth: 1,
+    padding: 17,
     marginBottom: 14,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 6,
-    elevation: 2,
   },
   cardHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
+    gap: 12,
   },
-  destMeta: {
-    flex: 1,
-  },
-  tripDate: {
-    fontSize: 12,
-    marginBottom: 2,
-  },
-  tripDest: {
-    fontSize: 16,
-    fontWeight: '700',
-  },
-  tripOrigin: {
-    fontSize: 13,
-    marginTop: 2,
-  },
-  divider: {
-    height: 1,
-    marginVertical: 12,
-  },
+  destMeta: { flex: 1 },
+  tripDate: { fontSize: 11.5, fontWeight: '600', marginBottom: 2 },
+  tripDest: { fontSize: 16.5, fontWeight: '800', letterSpacing: -0.3 },
+  tripOrigin: { fontSize: 12.5, marginTop: 2 },
+  divider: { height: 1, marginVertical: 12 },
   cardMetrics: {
     flexDirection: 'row',
-    gap: 16,
-    marginBottom: 8,
+    flexWrap: 'wrap',
+    gap: 8,
+    marginBottom: 10,
   },
-  metricItem: {
+  metricPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
   },
-  metricText: {
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  summaryText: {
-    fontSize: 12,
-    lineHeight: 18,
-  },
+  metricText: { fontSize: 12, fontWeight: '700' },
+  summaryText: { fontSize: 12.5, lineHeight: 18 },
 });

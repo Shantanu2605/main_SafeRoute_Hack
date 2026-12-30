@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, Modal, TouchableOpacity, Linking } from 'react-native';
 import { ShieldCheck, PhoneCall, CheckCircle2, Lock } from 'lucide-react-native';
-import { lightColors, darkColors, themeTokens } from '@/theme/tokens';
+import { lightColors, darkColors, getGlassStyle } from '@/theme/tokens';
 import { useTripStore, useUserStore } from '@/store';
+import { LiquidBackdrop } from '@/components/ui/LiquidGlass';
 
 export function CalmSOSModal() {
   const status = useTripStore((s) => s.status);
@@ -47,30 +48,31 @@ export function CalmSOSModal() {
 
   return (
     <Modal visible={isVisible} animationType="slide" transparent={false}>
-      <View style={[styles.container, { backgroundColor: colors.paper }]}>
-        <View style={styles.content}>
+      <View style={styles.container}>
+        <LiquidBackdrop />
+        <View style={[getGlassStyle(isDarkMode, 'elevated'), styles.glassPanel]}>
           {/* Calm Protective Shield */}
-          <View style={[styles.iconCircle, { backgroundColor: colors.safeSubtle, borderColor: colors.safe }]}>
-            <ShieldCheck size={56} color={colors.safe} />
+          <View style={[getGlassStyle(isDarkMode, 'safe'), styles.iconCircle]}>
+            <ShieldCheck size={52} color={colors.safe} />
           </View>
 
           <Text style={[styles.mainHeading, { color: colors.ink }]}>Help is on the way.</Text>
           <Text style={[styles.description, { color: colors.muted }]}>
-            Your emergency alert has been broadcast. Your trusted contacts and nearby verified volunteers in Delhi have received your live location and tracking link.
+            Your emergency alert has been broadcast. Trusted contacts and nearby verified volunteers in Delhi have received your live tracking link.
           </Text>
 
           {/* Status Badges */}
-          <View style={[styles.statusBox, { backgroundColor: colors.surface, borderColor: colors.line }]}>
+          <View style={[getGlassStyle(isDarkMode, 'subtle'), styles.statusBox]}>
             <View style={styles.statusRow}>
-              <CheckCircle2 size={18} color={colors.safe} />
-              <Text style={[styles.statusText, { color: colors.ink }]}>Emergency contacts alerted via SMS</Text>
+              <CheckCircle2 size={17} color={colors.safe} />
+              <Text style={[styles.statusText, { color: colors.ink }]}>Emergency contacts alerted via SMS & Email</Text>
             </View>
             <View style={styles.statusRow}>
-              <CheckCircle2 size={18} color={colors.safe} />
+              <CheckCircle2 size={17} color={colors.safe} />
               <Text style={[styles.statusText, { color: colors.ink }]}>Nearby community volunteers notified</Text>
             </View>
             <View style={styles.statusRow}>
-              <CheckCircle2 size={18} color={colors.signal} />
+              <CheckCircle2 size={17} color={colors.signal} />
               <Text style={[styles.statusText, { color: colors.signal }]} numberOfLines={1}>
                 Live link: {trackingUrl || 'Active on Delhi radar'}
               </Text>
@@ -84,24 +86,24 @@ export function CalmSOSModal() {
             accessibilityRole="button"
             accessibilityLabel="Call 112 Delhi Police"
           >
-            <PhoneCall size={22} color="#ffffff" />
+            <PhoneCall size={20} color="#ffffff" />
             <Text style={styles.call112Text}>Call 112 (Delhi Police)</Text>
           </TouchableOpacity>
 
           {!showPinInput ? (
             <TouchableOpacity
               onPress={() => setShowPinInput(true)}
-              style={[styles.safeCancelBtn, { borderColor: colors.line, backgroundColor: colors.surface }]}
+              style={[getGlassStyle(isDarkMode, 'pill'), styles.safeCancelBtn]}
               accessibilityRole="button"
               accessibilityLabel="I am safe. Enter PIN to cancel alert"
             >
-              <Lock size={18} color={colors.ink} />
+              <Lock size={16} color={colors.ink} />
               <Text style={[styles.safeCancelText, { color: colors.ink }]}>I'm safe (Enter PIN to cancel)</Text>
             </TouchableOpacity>
           ) : (
-            <View style={[styles.pinSection, { backgroundColor: colors.surface }]}>
-              <Text style={[styles.pinHeading, { color: colors.ink }]}>Enter normal PIN to resolve alert</Text>
-              
+            <View style={[getGlassStyle(isDarkMode, 'subtle'), styles.pinSection]}>
+              <Text style={[styles.pinHeading, { color: colors.ink }]}>Enter Safety Code to resolve alert</Text>
+
               <View style={styles.pinDisplayRow}>
                 {[0, 1, 2, 3].map((idx) => (
                   <View
@@ -109,8 +111,8 @@ export function CalmSOSModal() {
                     style={[
                       styles.pinDot,
                       {
-                        backgroundColor: idx < enteredPin.length ? colors.signal : colors.line,
-                        borderColor: colors.line,
+                        backgroundColor: idx < enteredPin.length ? colors.signal : 'transparent',
+                        borderColor: idx < enteredPin.length ? colors.signal : colors.muted,
                       },
                     ]}
                   />
@@ -121,7 +123,6 @@ export function CalmSOSModal() {
                 <Text style={[styles.errorText, { color: colors.danger }]}>{errorText}</Text>
               ) : null}
 
-              {/* Compact Keypad */}
               <View style={styles.keypad}>
                 {[['1', '2', '3'], ['4', '5', '6'], ['7', '8', '9'], ['', '0', '⌫']].map(
                   (row, rowIdx) => (
@@ -133,7 +134,7 @@ export function CalmSOSModal() {
                             <TouchableOpacity
                               key={colIdx}
                               onPress={() => setEnteredPin(enteredPin.slice(0, -1))}
-                              style={[styles.keypadBtn, { backgroundColor: colors.surfaceSubtle }]}
+                              style={[getGlassStyle(isDarkMode, 'subtle'), styles.keypadBtn]}
                             >
                               <Text style={[styles.keypadBtnText, { color: colors.ink }]}>⌫</Text>
                             </TouchableOpacity>
@@ -143,7 +144,7 @@ export function CalmSOSModal() {
                           <TouchableOpacity
                             key={colIdx}
                             onPress={() => handleKeyPress(btn)}
-                            style={[styles.keypadBtn, { backgroundColor: colors.surfaceSubtle }]}
+                            style={[getGlassStyle(isDarkMode, 'pill'), styles.keypadBtn]}
                           >
                             <Text style={[styles.keypadBtnText, { color: colors.ink }]}>{btn}</Text>
                           </TouchableOpacity>
@@ -164,43 +165,44 @@ export function CalmSOSModal() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    padding: 24,
+    padding: 20,
     justifyContent: 'center',
   },
-  content: {
+  glassPanel: {
     alignItems: 'center',
     width: '100%',
-    maxWidth: 400,
+    maxWidth: 420,
     alignSelf: 'center',
+    borderRadius: 32,
+    padding: 26,
   },
   iconCircle: {
-    width: 104,
-    height: 104,
-    borderRadius: 52,
-    borderWidth: 3,
+    width: 98,
+    height: 98,
+    borderRadius: 49,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 24,
+    marginBottom: 20,
   },
   mainHeading: {
     fontSize: 26,
     fontWeight: '800',
-    marginBottom: 10,
+    letterSpacing: -0.5,
+    marginBottom: 8,
     textAlign: 'center',
   },
   description: {
-    fontSize: 14,
-    lineHeight: 22,
+    fontSize: 13.5,
+    lineHeight: 20,
     textAlign: 'center',
-    marginBottom: 24,
+    marginBottom: 20,
   },
   statusBox: {
     width: '100%',
-    padding: 16,
-    borderRadius: themeTokens.radii.card,
-    borderWidth: 1,
-    marginBottom: 24,
-    gap: 12,
+    padding: 15,
+    borderRadius: 20,
+    marginBottom: 20,
+    gap: 11,
   },
   statusRow: {
     flexDirection: 'row',
@@ -218,13 +220,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 10,
-    paddingVertical: 16,
-    borderRadius: themeTokens.radii.button,
-    marginBottom: 14,
+    paddingVertical: 15,
+    borderRadius: 999,
+    marginBottom: 12,
   },
   call112Text: {
     color: '#ffffff',
-    fontSize: 16,
+    fontSize: 15.5,
     fontWeight: '700',
   },
   safeCancelBtn: {
@@ -233,23 +235,23 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    paddingVertical: 14,
-    borderRadius: themeTokens.radii.button,
-    borderWidth: 1,
+    paddingVertical: 13,
+    borderRadius: 999,
   },
   safeCancelText: {
     fontSize: 14,
-    fontWeight: '600',
+    fontWeight: '700',
   },
   pinSection: {
     width: '100%',
     padding: 16,
-    borderRadius: themeTokens.radii.card,
+    borderRadius: 22,
     alignItems: 'center',
+    marginTop: 6,
   },
   pinHeading: {
-    fontSize: 14,
-    fontWeight: '600',
+    fontSize: 13.5,
+    fontWeight: '700',
     marginBottom: 12,
   },
   pinDisplayRow: {
@@ -265,7 +267,7 @@ const styles = StyleSheet.create({
   },
   errorText: {
     fontSize: 12,
-    fontWeight: '600',
+    fontWeight: '700',
     marginBottom: 10,
   },
   keypad: {
@@ -275,17 +277,17 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     marginBottom: 8,
+    gap: 10,
   },
   keypadBtn: {
-    width: 60,
+    flex: 1,
     height: 44,
-    borderRadius: 10,
+    borderRadius: 999,
     alignItems: 'center',
     justifyContent: 'center',
   },
   keypadBtnPlaceholder: {
-    width: 60,
-    height: 44,
+    flex: 1,
   },
   keypadBtnText: {
     fontSize: 18,

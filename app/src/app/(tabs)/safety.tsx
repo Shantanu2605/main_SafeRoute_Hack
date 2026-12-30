@@ -10,24 +10,23 @@ import {
   TextInput,
   Switch,
   Alert,
+  Platform,
 } from 'react-native';
 import {
-  ShieldAlert,
   ShieldCheck,
   PlusCircle,
   ThumbsUp,
   Flag,
-  Lightbulb,
   Building2,
   Users,
-  MapPin,
   X,
   AlertTriangle,
 } from 'lucide-react-native';
-import { lightColors, darkColors, themeTokens } from '@/theme/tokens';
-import { useUserStore, useTripStore } from '@/store';
+import { lightColors, darkColors, getGlassStyle, themeTokens } from '@/theme/tokens';
+import { useUserStore } from '@/store';
 import { api, IncidentReport } from '@/services/api';
 import { strings } from '@/i18n/strings';
+import { LiquidBackdrop } from '@/components/ui/LiquidGlass';
 
 export default function SafetyScreen() {
   const isDarkMode = useUserStore((s) => s.isDarkMode);
@@ -35,7 +34,6 @@ export default function SafetyScreen() {
   const t = strings[lang] || strings.en;
   const colors = isDarkMode ? darkColors : lightColors;
 
-  const isVolunteer = useUserStore((s) => s.isVolunteer);
   const volunteerAvailable = useUserStore((s) => s.volunteerAvailable);
   const toggleVolunteer = useUserStore((s) => s.toggleVolunteer);
 
@@ -43,7 +41,6 @@ export default function SafetyScreen() {
   const [reportModalOpen, setReportModalOpen] = useState(false);
   const [filterCategory, setFilterCategory] = useState<string | null>(null);
 
-  // New report form state
   const [category, setCategory] = useState('poor_lighting');
   const [severity, setSeverity] = useState(2);
   const [locationLabel, setLocationLabel] = useState('Connaught Place Outer Circle, Delhi');
@@ -59,7 +56,6 @@ export default function SafetyScreen() {
     if (list && list.length > 0) {
       setReports(list);
     } else {
-      // Fallback demo reports for instant visual richness
       setReports([
         {
           id: 'demo-rep-1',
@@ -110,13 +106,9 @@ export default function SafetyScreen() {
   const handleFlagReport = (id: string) => {
     Alert.alert('Report Flagged', 'Thank you. If 3 users flag this report, it will be automatically hidden.');
     setReports((prev) =>
-      prev.map((r) => {
-        if (r.id === id) {
-          const nextFlags = r.flags_count + 1;
-          return { ...r, flags_count: nextFlags };
-        }
-        return r;
-      }).filter((r) => r.flags_count < 3)
+      prev
+        .map((r) => (r.id === id ? { ...r, flags_count: r.flags_count + 1 } : r))
+        .filter((r) => r.flags_count < 3)
     );
   };
 
@@ -138,8 +130,7 @@ export default function SafetyScreen() {
     };
 
     await api.submitReport(payload);
-    
-    // Add locally to immediate display
+
     const newRep: IncidentReport = {
       id: `rep-${Date.now()}`,
       category,
@@ -156,7 +147,7 @@ export default function SafetyScreen() {
     setReports([newRep, ...reports]);
     setReportModalOpen(false);
     setDescription('');
-    Alert.alert('Report Submitted', 'Your report has been logged and will immediately adjust nearby route safety scores.');
+    Alert.alert('Report Submitted', 'Your report has been logged and will adjust nearby route safety scores.');
   };
 
   const categories = [
@@ -173,12 +164,13 @@ export default function SafetyScreen() {
     : reports;
 
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: colors.paper }]}>
-      {/* Header */}
-      <View style={[styles.header, { backgroundColor: colors.surface, borderBottomColor: colors.line }]}>
-        <View>
-          <Text style={[styles.title, { color: colors.ink }]}>Delhi Safety & Community</Text>
-          <Text style={[styles.sub, { color: colors.muted }]}>Verified safe havens & community reports</Text>
+    <SafeAreaView style={styles.container}>
+      <LiquidBackdrop />
+
+      <View style={[getGlassStyle(isDarkMode, 'elevated'), styles.header]}>
+        <View style={{ flex: 1 }}>
+          <Text style={[styles.title, { color: colors.ink }]}>Delhi Safety</Text>
+          <Text style={[styles.sub, { color: colors.muted }]}>Safe havens & community reports</Text>
         </View>
 
         <TouchableOpacity
@@ -187,246 +179,257 @@ export default function SafetyScreen() {
           accessibilityRole="button"
           accessibilityLabel="Report an unsafe spot"
         >
-          <PlusCircle size={16} color="#ffffff" />
+          <PlusCircle size={15} color="#ffffff" />
           <Text style={styles.addReportText}>Report Spot</Text>
         </TouchableOpacity>
       </View>
 
       <ScrollView contentContainerStyle={styles.scrollBody} showsVerticalScrollIndicator={false}>
-        {/* Volunteer Responder Opt-In Card */}
-        <View style={[styles.volunteerCard, { backgroundColor: colors.surface, borderColor: colors.line }]}>
-          <View style={styles.volHeader}>
-            <View style={styles.volIconText}>
-              <Users size={20} color={colors.signal} />
-              <View>
-                <Text style={[styles.volTitle, { color: colors.ink }]}>{t.volunteer_optin}</Text>
-                <Text style={[styles.volSub, { color: colors.muted }]}>{t.volunteer_sub}</Text>
+        <View style={styles.contentMax}>
+          {/* Volunteer Responder Card */}
+          <View style={[getGlassStyle(isDarkMode, 'card'), styles.volunteerCard]}>
+            <View style={styles.volHeader}>
+              <View style={styles.volIconText}>
+                <View style={[getGlassStyle(isDarkMode, 'signal'), styles.volIconBubble]}>
+                  <Users size={18} color={colors.signal} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.volTitle, { color: colors.ink }]}>{t.volunteer_optin}</Text>
+                  <Text style={[styles.volSub, { color: colors.muted }]}>{t.volunteer_sub}</Text>
+                </View>
               </View>
+              <Switch
+                value={volunteerAvailable}
+                onValueChange={toggleVolunteer}
+                trackColor={{ false: colors.lineSubtle, true: colors.signal }}
+                thumbColor="#ffffff"
+              />
             </View>
-            <Switch
-              value={volunteerAvailable}
-              onValueChange={toggleVolunteer}
-              trackColor={{ false: colors.line, true: colors.signal }}
-              thumbColor="#ffffff"
-            />
+            {volunteerAvailable && (
+              <View style={[getGlassStyle(isDarkMode, 'safe'), styles.volActiveBox]}>
+                <ShieldCheck size={16} color={colors.safe} />
+                <Text style={[styles.volActiveText, { color: colors.ink }]}>
+                  Active on Delhi volunteer radar. Always call 112 first and never confront anyone alone.
+                </Text>
+              </View>
+            )}
           </View>
-          {volunteerAvailable && (
-            <View style={[styles.volActiveBox, { backgroundColor: colors.safeSubtle, borderColor: colors.safe }]}>
-              <ShieldCheck size={16} color={colors.safe} />
-              <Text style={[styles.volActiveText, { color: colors.ink }]}>
-                Active on Delhi volunteer radar. If you respond to an alert: always call 112 first and never confront anyone alone.
-              </Text>
+
+          {/* Safe Havens Glass Stat Tiles */}
+          <View style={styles.statsRow}>
+            <View style={[getGlassStyle(isDarkMode, 'card'), styles.statCard]}>
+              <Building2 size={19} color={colors.safe} />
+              <Text style={[styles.statNum, { color: colors.ink }]}>15+</Text>
+              <Text style={[styles.statLabel, { color: colors.muted }]}>Police Stations</Text>
             </View>
-          )}
-        </View>
-
-        {/* Safe Havens Quick Counts */}
-        <View style={styles.statsRow}>
-          <View style={[styles.statCard, { backgroundColor: colors.surface, borderColor: colors.line }]}>
-            <Building2 size={20} color={colors.safe} />
-            <Text style={[styles.statNum, { color: colors.ink }]}>15+</Text>
-            <Text style={[styles.statLabel, { color: colors.muted }]}>Police Stations</Text>
+            <View style={[getGlassStyle(isDarkMode, 'card'), styles.statCard]}>
+              <ShieldCheck size={19} color={colors.safe} />
+              <Text style={[styles.statNum, { color: colors.ink }]}>12+</Text>
+              <Text style={[styles.statLabel, { color: colors.muted }]}>24x7 Hospitals</Text>
+            </View>
+            <View style={[getGlassStyle(isDarkMode, 'card'), styles.statCard]}>
+              <Users size={19} color={colors.signal} />
+              <Text style={[styles.statNum, { color: colors.ink }]}>15</Text>
+              <Text style={[styles.statLabel, { color: colors.muted }]}>Volunteers</Text>
+            </View>
           </View>
-          <View style={[styles.statCard, { backgroundColor: colors.surface, borderColor: colors.line }]}>
-            <ShieldCheck size={20} color={colors.safe} />
-            <Text style={[styles.statNum, { color: colors.ink }]}>12+</Text>
-            <Text style={[styles.statLabel, { color: colors.muted }]}>24x7 Hospitals</Text>
-          </View>
-          <View style={[styles.statCard, { backgroundColor: colors.surface, borderColor: colors.line }]}>
-            <Users size={20} color={colors.signal} />
-            <Text style={[styles.statNum, { color: colors.ink }]}>15</Text>
-            <Text style={[styles.statLabel, { color: colors.muted }]}>Active Volunteers</Text>
-          </View>
-        </View>
 
-        {/* Hazard Category Filter Chips */}
-        <Text style={[styles.sectionHeading, { color: colors.ink }]}>Recent Hazard Reports</Text>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterRow}>
-          <TouchableOpacity
-            onPress={() => setFilterCategory(null)}
-            style={[
-              styles.filterChip,
-              {
-                backgroundColor: filterCategory === null ? colors.ink : colors.surface,
-                borderColor: colors.line,
-              },
-            ]}
-          >
-            <Text style={{ color: filterCategory === null ? '#ffffff' : colors.ink, fontSize: 12, fontWeight: '600' }}>
-              All ({reports.length})
-            </Text>
-          </TouchableOpacity>
-
-          {categories.map((c) => (
+          {/* Filter Chips */}
+          <Text style={[styles.sectionHeading, { color: colors.muted }]}>Recent Hazard Reports</Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterRow}>
             <TouchableOpacity
-              key={c.key}
-              onPress={() => setFilterCategory(c.key)}
+              onPress={() => setFilterCategory(null)}
               style={[
+                filterCategory === null
+                  ? { backgroundColor: colors.signal }
+                  : getGlassStyle(isDarkMode, 'pill'),
                 styles.filterChip,
-                {
-                  backgroundColor: filterCategory === c.key ? colors.ink : colors.surface,
-                  borderColor: colors.line,
-                },
               ]}
             >
-              <Text style={{ color: filterCategory === c.key ? '#ffffff' : colors.ink, fontSize: 12, fontWeight: '600' }}>
-                {c.label}
+              <Text
+                style={{
+                  color: filterCategory === null ? '#ffffff' : colors.ink,
+                  fontSize: 12,
+                  fontWeight: '700',
+                }}
+              >
+                All ({reports.length})
               </Text>
             </TouchableOpacity>
-          ))}
-        </ScrollView>
 
-        {/* Reports List */}
-        {filteredReports.map((report) => (
-          <View
-            key={report.id}
-            style={[styles.reportCard, { backgroundColor: colors.surface, borderColor: colors.line }]}
-          >
-            <View style={styles.reportHeader}>
-              <View style={[styles.categoryPill, { backgroundColor: colors.dangerSubtle, borderColor: colors.danger }]}>
-                <AlertTriangle size={12} color={colors.danger} />
-                <Text style={[styles.categoryText, { color: colors.danger }]}>
-                  {report.category.replace('_', ' ').toUpperCase()}
+            {categories.map((c) => {
+              const active = filterCategory === c.key;
+              return (
+                <TouchableOpacity
+                  key={c.key}
+                  onPress={() => setFilterCategory(c.key)}
+                  style={[
+                    active ? { backgroundColor: colors.signal } : getGlassStyle(isDarkMode, 'pill'),
+                    styles.filterChip,
+                  ]}
+                >
+                  <Text
+                    style={{
+                      color: active ? '#ffffff' : colors.ink,
+                      fontSize: 12,
+                      fontWeight: '700',
+                    }}
+                  >
+                    {c.label}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </ScrollView>
+
+          {/* Reports List */}
+          {filteredReports.map((report) => (
+            <View key={report.id} style={[getGlassStyle(isDarkMode, 'card'), styles.reportCard]}>
+              <View style={styles.reportHeader}>
+                <View style={[getGlassStyle(isDarkMode, 'danger'), styles.categoryPill]}>
+                  <AlertTriangle size={12} color={colors.danger} />
+                  <Text style={[styles.categoryText, { color: colors.danger }]}>
+                    {report.category.replace('_', ' ').toUpperCase()}
+                  </Text>
+                </View>
+                <Text style={[styles.severityBadge, { color: colors.muted }]}>
+                  Severity {report.severity}/3
                 </Text>
               </View>
-              <Text style={[styles.severityBadge, { color: colors.muted }]}>
-                Severity {report.severity}/3
+
+              <Text style={[styles.reportAddress, { color: colors.ink }]}>
+                {report.address_label || 'Delhi Location'}
               </Text>
+              <Text style={[styles.reportDesc, { color: colors.muted }]}>{report.description}</Text>
+
+              <View style={[styles.reportDivider, { backgroundColor: colors.lineSubtle }]} />
+
+              <View style={styles.reportFooter}>
+                <TouchableOpacity
+                  onPress={() => handleConfirmReport(report.id)}
+                  style={[getGlassStyle(isDarkMode, 'safe'), styles.confirmBtn]}
+                  accessibilityLabel="Confirm this report"
+                >
+                  <ThumbsUp size={13} color={colors.safe} />
+                  <Text style={[styles.confirmText, { color: colors.safe }]}>
+                    I've seen this ({report.confirmations_count})
+                  </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  onPress={() => handleFlagReport(report.id)}
+                  style={styles.flagBtn}
+                  accessibilityLabel="Flag inappropriate report"
+                >
+                  <Flag size={13} color={colors.muted} />
+                  <Text style={[styles.flagText, { color: colors.muted }]}>Flag</Text>
+                </TouchableOpacity>
+              </View>
             </View>
-
-            <Text style={[styles.reportAddress, { color: colors.ink }]}>
-              {report.address_label || 'Delhi Location'}
-            </Text>
-            <Text style={[styles.reportDesc, { color: colors.muted }]}>{report.description}</Text>
-
-            <View style={[styles.reportDivider, { backgroundColor: colors.line }]} />
-
-            <View style={styles.reportFooter}>
-              <TouchableOpacity
-                onPress={() => handleConfirmReport(report.id)}
-                style={[styles.confirmBtn, { backgroundColor: colors.surfaceSubtle }]}
-                accessibilityLabel="Confirm this report"
-              >
-                <ThumbsUp size={14} color={colors.safe} />
-                <Text style={[styles.confirmText, { color: colors.safe }]}>
-                  I've seen this ({report.confirmations_count})
-                </Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                onPress={() => handleFlagReport(report.id)}
-                style={styles.flagBtn}
-                accessibilityLabel="Flag inappropriate report"
-              >
-                <Flag size={14} color={colors.muted} />
-                <Text style={[styles.flagText, { color: colors.muted }]}>Flag</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        ))}
+          ))}
+        </View>
       </ScrollView>
 
       {/* Report Unsafe Spot Modal */}
       <Modal visible={reportModalOpen} animationType="slide" transparent={true}>
-        <View style={styles.modalBackdrop}>
-          <View style={[styles.modalContent, { backgroundColor: colors.surface }]}>
+        <View
+          style={[
+            styles.modalBackdrop,
+            Platform.OS === 'web'
+              ? ({ backdropFilter: 'blur(14px)', WebkitBackdropFilter: 'blur(14px)' } as any)
+              : null,
+          ]}
+        >
+          <View style={[getGlassStyle(isDarkMode, 'elevated'), styles.modalContent]}>
+            <View style={[styles.grabber, { backgroundColor: colors.lineSubtle }]} />
             <View style={styles.modalHeader}>
               <Text style={[styles.modalTitle, { color: colors.ink }]}>{t.report_unsafe_spot}</Text>
-              <TouchableOpacity onPress={() => setReportModalOpen(false)}>
-                <X size={22} color={colors.ink} />
+              <TouchableOpacity
+                onPress={() => setReportModalOpen(false)}
+                style={[getGlassStyle(isDarkMode, 'pill'), styles.closeModalBtn]}
+              >
+                <X size={18} color={colors.ink} />
               </TouchableOpacity>
             </View>
 
             <ScrollView showsVerticalScrollIndicator={false}>
-              {/* Category selector */}
               <Text style={[styles.inputLabel, { color: colors.ink }]}>{t.category}</Text>
               <View style={styles.categoryGrid}>
-                {categories.map((cat) => (
-                  <TouchableOpacity
-                    key={cat.key}
-                    onPress={() => setCategory(cat.key)}
-                    style={[
-                      styles.catSelectBtn,
-                      {
-                        backgroundColor: category === cat.key ? colors.ink : colors.surfaceSubtle,
-                        borderColor: category === cat.key ? colors.ink : colors.line,
-                      },
-                    ]}
-                  >
-                    <Text
+                {categories.map((cat) => {
+                  const active = category === cat.key;
+                  return (
+                    <TouchableOpacity
+                      key={cat.key}
+                      onPress={() => setCategory(cat.key)}
                       style={[
-                        styles.catSelectText,
-                        { color: category === cat.key ? '#ffffff' : colors.ink },
+                        active
+                          ? { backgroundColor: colors.signal }
+                          : getGlassStyle(isDarkMode, 'pill'),
+                        styles.catSelectBtn,
                       ]}
                     >
-                      {cat.label}
-                    </Text>
-                  </TouchableOpacity>
-                ))}
+                      <Text
+                        style={[
+                          styles.catSelectText,
+                          { color: active ? '#ffffff' : colors.ink },
+                        ]}
+                      >
+                        {cat.label}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
               </View>
 
-              {/* Severity Level */}
               <Text style={[styles.inputLabel, { color: colors.ink, marginTop: 14 }]}>
                 {t.severity}
               </Text>
               <View style={styles.severityRow}>
-                {[1, 2, 3].map((lvl) => (
-                  <TouchableOpacity
-                    key={lvl}
-                    onPress={() => setSeverity(lvl)}
-                    style={[
-                      styles.severityBtn,
-                      {
-                        backgroundColor:
-                          severity === lvl
-                            ? lvl === 3
-                              ? colors.danger
-                              : lvl === 2
-                              ? colors.caution
-                              : colors.safe
-                            : colors.surfaceSubtle,
-                      },
-                    ]}
-                  >
-                    <Text
-                      style={{
-                        color: severity === lvl ? '#ffffff' : colors.ink,
-                        fontWeight: '700',
-                      }}
+                {[1, 2, 3].map((lvl) => {
+                  const active = severity === lvl;
+                  const activeBg =
+                    lvl === 3 ? colors.danger : lvl === 2 ? colors.caution : colors.safe;
+                  return (
+                    <TouchableOpacity
+                      key={lvl}
+                      onPress={() => setSeverity(lvl)}
+                      style={[
+                        active ? { backgroundColor: activeBg } : getGlassStyle(isDarkMode, 'pill'),
+                        styles.severityBtn,
+                      ]}
                     >
-                      {lvl === 1 ? t.severity_low : lvl === 2 ? t.severity_med : t.severity_high}
-                    </Text>
-                  </TouchableOpacity>
-                ))}
+                      <Text style={{ color: active ? '#ffffff' : colors.ink, fontWeight: '700' }}>
+                        {lvl === 1 ? t.severity_low : lvl === 2 ? t.severity_med : t.severity_high}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
               </View>
 
-              {/* Location Input */}
               <Text style={[styles.inputLabel, { color: colors.ink, marginTop: 14 }]}>Location</Text>
               <TextInput
                 value={locationLabel}
                 onChangeText={setLocationLabel}
-                style={[styles.textInput, { backgroundColor: colors.surfaceSubtle, color: colors.ink, borderColor: colors.line }]}
+                style={[getGlassStyle(isDarkMode, 'subtle'), styles.textInput, { color: colors.ink }]}
               />
 
-              {/* Description Input */}
               <Text style={[styles.inputLabel, { color: colors.ink, marginTop: 14 }]}>Description</Text>
               <TextInput
                 value={description}
                 onChangeText={setDescription}
-                placeholder="Describe the condition (e.g. unlit road, broken street lamps, stalking)..."
+                placeholder="Describe the condition (e.g. unlit road, broken street lamps)..."
                 placeholderTextColor={colors.muted}
                 multiline
                 numberOfLines={3}
-                style={[styles.textArea, { backgroundColor: colors.surfaceSubtle, color: colors.ink, borderColor: colors.line }]}
+                style={[getGlassStyle(isDarkMode, 'subtle'), styles.textArea, { color: colors.ink }]}
               />
 
-              {/* Anonymous Toggle */}
               <View style={styles.switchRow}>
                 <Text style={[styles.switchLabel, { color: colors.ink }]}>{t.anonymous}</Text>
                 <Switch
                   value={isAnonymous}
                   onValueChange={setIsAnonymous}
-                  trackColor={{ false: colors.line, true: colors.signal }}
+                  trackColor={{ false: colors.lineSubtle, true: colors.signal }}
                 />
               </View>
 
@@ -445,73 +448,87 @@ export default function SafetyScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1 },
+  container: { flex: 1, position: 'relative' },
   header: {
-    paddingHorizontal: 20,
+    marginTop: 10,
+    marginHorizontal: 14,
+    paddingHorizontal: 18,
     paddingVertical: 14,
+    borderRadius: 26,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    borderBottomWidth: 1,
+    zIndex: 20,
   },
-  title: { fontSize: 20, fontWeight: '800' },
-  sub: { fontSize: 12, marginTop: 2 },
+  title: { fontSize: 21, fontWeight: '800', letterSpacing: -0.4 },
+  sub: { fontSize: 12, marginTop: 1 },
   addReportBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    paddingHorizontal: 12,
+    paddingHorizontal: 13,
     paddingVertical: 8,
-    borderRadius: 8,
+    borderRadius: 999,
   },
-  addReportText: { color: '#ffffff', fontSize: 13, fontWeight: '700' },
-  scrollBody: { padding: 18, paddingBottom: 40 },
+  addReportText: { color: '#ffffff', fontSize: 12.5, fontWeight: '700' },
+  scrollBody: { padding: 16, paddingBottom: 112 },
+  contentMax: { width: '100%', maxWidth: 680, alignSelf: 'center' },
   volunteerCard: {
     padding: 16,
     borderRadius: themeTokens.radii.card,
-    borderWidth: 1,
-    marginBottom: 16,
+    marginBottom: 14,
   },
   volHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 10,
   },
-  volIconText: { flexDirection: 'row', gap: 10, flex: 1, paddingRight: 10 },
+  volIconText: { flexDirection: 'row', alignItems: 'center', gap: 11, flex: 1 },
+  volIconBubble: {
+    width: 38,
+    height: 38,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   volTitle: { fontSize: 15, fontWeight: '700' },
   volSub: { fontSize: 12, marginTop: 2 },
   volActiveBox: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    padding: 10,
-    borderRadius: 8,
-    borderWidth: 1,
+    padding: 11,
+    borderRadius: 14,
     marginTop: 12,
   },
-  volActiveText: { fontSize: 12, fontWeight: '500', flex: 1, lineHeight: 16 },
+  volActiveText: { fontSize: 12, fontWeight: '600', flex: 1, lineHeight: 16 },
   statsRow: { flexDirection: 'row', gap: 10, marginBottom: 20 },
   statCard: {
     flex: 1,
-    padding: 12,
-    borderRadius: 12,
-    borderWidth: 1,
+    padding: 14,
+    borderRadius: 20,
     alignItems: 'center',
   },
-  statNum: { fontSize: 18, fontWeight: '800', marginTop: 4 },
-  statLabel: { fontSize: 11, textAlign: 'center' },
-  sectionHeading: { fontSize: 16, fontWeight: '700', marginBottom: 12 },
+  statNum: { fontSize: 20, fontWeight: '800', marginTop: 5, letterSpacing: -0.3 },
+  statLabel: { fontSize: 11, fontWeight: '600', textAlign: 'center', marginTop: 1 },
+  sectionHeading: {
+    fontSize: 11.5,
+    fontWeight: '800',
+    letterSpacing: 0.7,
+    textTransform: 'uppercase',
+    marginBottom: 10,
+    marginLeft: 4,
+  },
   filterRow: { flexDirection: 'row', gap: 8, paddingBottom: 14 },
   filterChip: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 14,
-    borderWidth: 1,
+    paddingHorizontal: 13,
+    paddingVertical: 7,
+    borderRadius: 999,
   },
   reportCard: {
     padding: 16,
     borderRadius: themeTokens.radii.card,
-    borderWidth: 1,
     marginBottom: 12,
   },
   reportHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
@@ -519,76 +536,74 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 8,
-    borderWidth: 1,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
   },
-  categoryText: { fontSize: 11, fontWeight: '700' },
+  categoryText: { fontSize: 10.5, fontWeight: '800', letterSpacing: 0.3 },
   severityBadge: { fontSize: 12, fontWeight: '600' },
-  reportAddress: { fontSize: 15, fontWeight: '700', marginTop: 8 },
+  reportAddress: { fontSize: 15.5, fontWeight: '800', letterSpacing: -0.2, marginTop: 9 },
   reportDesc: { fontSize: 13, lineHeight: 18, marginTop: 4 },
-  reportDivider: { height: 1, marginVertical: 10 },
+  reportDivider: { height: 1, marginVertical: 11 },
   reportFooter: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   confirmBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    paddingHorizontal: 10,
+    paddingHorizontal: 11,
     paddingVertical: 6,
-    borderRadius: 8,
+    borderRadius: 999,
   },
   confirmText: { fontSize: 12, fontWeight: '700' },
   flagBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, padding: 6 },
-  flagText: { fontSize: 12 },
+  flagText: { fontSize: 12, fontWeight: '600' },
   modalBackdrop: {
     flex: 1,
-    backgroundColor: 'rgba(27, 31, 59, 0.55)',
+    backgroundColor: 'rgba(6, 9, 20, 0.42)',
     justifyContent: 'flex-end',
   },
   modalContent: {
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    padding: 22,
+    borderTopLeftRadius: themeTokens.radii.sheet,
+    borderTopRightRadius: themeTokens.radii.sheet,
+    borderBottomLeftRadius: 0,
+    borderBottomRightRadius: 0,
+    padding: 20,
+    paddingTop: 10,
     maxHeight: '90%',
   },
+  grabber: { width: 38, height: 4, borderRadius: 2, alignSelf: 'center', marginBottom: 14 },
   modalHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     marginBottom: 16,
   },
-  modalTitle: { fontSize: 18, fontWeight: '800' },
-  inputLabel: { fontSize: 13, fontWeight: '700', marginBottom: 6 },
-  categoryGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  catSelectBtn: {
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 8,
-    borderWidth: 1,
-  },
-  catSelectText: { fontSize: 12, fontWeight: '600' },
-  severityRow: { flexDirection: 'row', gap: 10 },
-  severityBtn: {
-    flex: 1,
-    paddingVertical: 10,
+  modalTitle: { fontSize: 20, fontWeight: '800', letterSpacing: -0.4 },
+  closeModalBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
     alignItems: 'center',
-    borderRadius: 8,
+    justifyContent: 'center',
   },
+  inputLabel: { fontSize: 12.5, fontWeight: '700', marginBottom: 7 },
+  categoryGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  catSelectBtn: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999 },
+  catSelectText: { fontSize: 12, fontWeight: '700' },
+  severityRow: { flexDirection: 'row', gap: 10 },
+  severityBtn: { flex: 1, paddingVertical: 10, alignItems: 'center', borderRadius: 999 },
   textInput: {
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    borderRadius: 8,
-    borderWidth: 1,
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+    borderRadius: 14,
     fontSize: 14,
   },
   textArea: {
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    borderRadius: 8,
-    borderWidth: 1,
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+    borderRadius: 14,
     fontSize: 14,
-    minHeight: 70,
+    minHeight: 76,
     textAlignVertical: 'top',
   },
   switchRow: {
@@ -600,9 +615,9 @@ const styles = StyleSheet.create({
   switchLabel: { fontSize: 14, fontWeight: '600' },
   submitReportBtn: {
     paddingVertical: 14,
-    borderRadius: 10,
+    borderRadius: 999,
     alignItems: 'center',
-    marginTop: 8,
+    marginTop: 6,
     marginBottom: 20,
   },
   submitReportBtnText: { color: '#ffffff', fontSize: 15, fontWeight: '700' },

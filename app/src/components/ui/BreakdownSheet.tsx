@@ -1,8 +1,8 @@
 import React from 'react';
-import { View, Text, StyleSheet, Modal, TouchableOpacity, ScrollView } from 'react-native';
+import { View, Text, StyleSheet, Modal, TouchableOpacity, ScrollView, Platform } from 'react-native';
 import { X, Lightbulb, Store, Building2, AlertTriangle, Moon, Info } from 'lucide-react-native';
 import { RouteAlternative } from '@/services/api';
-import { lightColors, darkColors, themeTokens } from '@/theme/tokens';
+import { lightColors, darkColors, getGlassStyle, themeTokens } from '@/theme/tokens';
 import { useUserStore } from '@/store';
 import { ScoreRing } from '@/components/ui/ScoreRing';
 
@@ -27,14 +27,16 @@ export function BreakdownSheet({ route, visible, onClose }: BreakdownSheetProps)
       <View style={styles.metricContainer}>
         <View style={styles.metricLabelRow}>
           <View style={styles.iconLabel}>
-            <IconComp size={16} color={color} />
+            <View style={[styles.iconChip, { backgroundColor: `${color}1F` }]}>
+              <IconComp size={14} color={color} />
+            </View>
             <Text style={[styles.metricLabel, { color: colors.ink }]}>{label}</Text>
           </View>
           <Text style={[styles.metricValue, { color: colors.ink }]}>
-            {Math.round(value)} {unit}
+            {Math.round(value)} <Text style={{ color: colors.muted, fontWeight: '500' }}>{unit}</Text>
           </Text>
         </View>
-        <View style={[styles.barBackground, { backgroundColor: colors.line }]}>
+        <View style={[styles.barBackground, { backgroundColor: colors.lineSubtle }]}>
           <View
             style={[
               styles.barFill,
@@ -48,8 +50,17 @@ export function BreakdownSheet({ route, visible, onClose }: BreakdownSheetProps)
 
   return (
     <Modal visible={visible} animationType="slide" transparent={true} onRequestClose={onClose}>
-      <View style={styles.backdrop}>
-        <View style={[styles.sheet, { backgroundColor: colors.surface }]}>
+      <View
+        style={[
+          styles.backdrop,
+          Platform.OS === 'web'
+            ? ({ backdropFilter: 'blur(12px)', WebkitBackdropFilter: 'blur(12px)' } as any)
+            : null,
+        ]}
+      >
+        <View style={[getGlassStyle(isDarkMode, 'elevated'), styles.sheet]}>
+          <View style={[styles.grabber, { backgroundColor: colors.lineSubtle }]} />
+
           <View style={styles.headerRow}>
             <View>
               <Text style={[styles.sheetTitle, { color: colors.ink }]}>Safety Score Breakdown</Text>
@@ -57,18 +68,20 @@ export function BreakdownSheet({ route, visible, onClose }: BreakdownSheetProps)
             </View>
             <TouchableOpacity
               onPress={onClose}
-              style={[styles.closeBtn, { backgroundColor: colors.surfaceSubtle }]}
+              style={[getGlassStyle(isDarkMode, 'pill'), styles.closeBtn]}
               accessibilityLabel="Close breakdown sheet"
             >
-              <X size={20} color={colors.ink} />
+              <X size={18} color={colors.ink} />
             </TouchableOpacity>
           </View>
 
           <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
-            <View style={[styles.scoreHero, { backgroundColor: colors.surfaceSubtle }]}>
+            <View style={[getGlassStyle(isDarkMode, 'subtle'), styles.scoreHero]}>
               <ScoreRing score={route.safety_score} size={70} strokeWidth={6} />
               <View style={styles.heroTextContainer}>
-                <Text style={[styles.heroHeading, { color: colors.ink }]}>Overall {route.safety_score}/100</Text>
+                <Text style={[styles.heroHeading, { color: colors.ink }]}>
+                  Overall {route.safety_score}/100
+                </Text>
                 <Text style={[styles.heroSub, { color: colors.muted }]}>{route.one_line_reason}</Text>
               </View>
             </View>
@@ -76,28 +89,27 @@ export function BreakdownSheet({ route, visible, onClose }: BreakdownSheetProps)
             <View style={styles.factorsSection}>
               <Text style={[styles.sectionTitle, { color: colors.ink }]}>Core Safety Features</Text>
 
-              {renderMetricBar('Street Lighting & Poles', breakdown.lighting, Lightbulb, '#e0a21b')}
-              {renderMetricBar('Commercial Activity & Transit', breakdown.activity, Store, '#3b4cca')}
-              {renderMetricBar('Police & Hospital Density', breakdown.help_density, Building2, '#1f9d6b')}
-              {renderMetricBar('Incident Deduction', breakdown.incident_penalty, AlertTriangle, '#d9453d')}
+              {renderMetricBar('Street Lighting & Poles', breakdown.lighting, Lightbulb, colors.caution)}
+              {renderMetricBar('Commercial Activity & Transit', breakdown.activity, Store, colors.signal)}
+              {renderMetricBar('Police & Hospital Density', breakdown.help_density, Building2, colors.safe)}
+              {renderMetricBar('Incident Deduction', breakdown.incident_penalty, AlertTriangle, colors.danger)}
 
               {breakdown.night_multiplier < 1.0 && (
-                <View style={[styles.nightNote, { backgroundColor: colors.cautionSubtle, borderColor: colors.caution }]}>
+                <View style={[getGlassStyle(isDarkMode, 'caution'), styles.nightNote]}>
                   <Moon size={16} color={colors.caution} />
                   <Text style={[styles.nightText, { color: colors.ink }]}>
-                    Night multiplier active (0.7x applied to raw scores due to reduced visibility).
+                    Night multiplier active (0.7× applied to raw scores due to reduced visibility).
                   </Text>
                 </View>
               )}
             </View>
 
-            <View style={[styles.honestNoteCard, { backgroundColor: colors.surfaceSubtle, borderColor: colors.line }]}>
+            <View style={[getGlassStyle(isDarkMode, 'signal'), styles.honestNoteCard]}>
               <Info size={18} color={colors.signal} style={styles.infoIcon} />
               <View style={styles.honestTextWrap}>
                 <Text style={[styles.honestTitle, { color: colors.ink }]}>How is this calculated?</Text>
                 <Text style={[styles.honestDesc, { color: colors.muted }]}>
-                  SafeRoute weights OSM infrastructure (30% lighting, 25% footfall, 20% emergency help) minus recent verified hazards.
-                  Our scores dynamically improve as Delhi commuters report unlit stretches or hazards.
+                  SafeRoute weights OSM infrastructure (30% lighting, 25% footfall, 20% emergency help) minus recent verified hazards. Scores improve as Delhi commuters report unlit stretches.
                 </Text>
               </View>
             </View>
@@ -111,16 +123,25 @@ export function BreakdownSheet({ route, visible, onClose }: BreakdownSheetProps)
 const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
-    backgroundColor: 'rgba(27, 31, 59, 0.45)',
+    backgroundColor: 'rgba(10, 14, 30, 0.38)',
     justifyContent: 'flex-end',
   },
   sheet: {
     borderTopLeftRadius: themeTokens.radii.sheet,
     borderTopRightRadius: themeTokens.radii.sheet,
-    paddingTop: 20,
+    borderBottomLeftRadius: 0,
+    borderBottomRightRadius: 0,
+    paddingTop: 10,
     paddingHorizontal: 20,
-    paddingBottom: 36,
-    maxHeight: '85%',
+    paddingBottom: 32,
+    maxHeight: '86%',
+  },
+  grabber: {
+    width: 40,
+    height: 4,
+    borderRadius: 2,
+    alignSelf: 'center',
+    marginBottom: 14,
   },
   headerRow: {
     flexDirection: 'row',
@@ -129,8 +150,9 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   sheetTitle: {
-    fontSize: 20,
-    fontWeight: '700',
+    fontSize: 21,
+    fontWeight: '800',
+    letterSpacing: -0.4,
   },
   sheetSub: {
     fontSize: 13,
@@ -151,20 +173,21 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 16,
     padding: 16,
-    borderRadius: 16,
+    borderRadius: 22,
     marginBottom: 20,
   },
   heroTextContainer: {
     flex: 1,
   },
   heroHeading: {
-    fontSize: 17,
-    fontWeight: '700',
+    fontSize: 18,
+    fontWeight: '800',
+    letterSpacing: -0.3,
   },
   heroSub: {
     fontSize: 13,
     lineHeight: 18,
-    marginTop: 2,
+    marginTop: 3,
   },
   factorsSection: {
     marginBottom: 20,
@@ -173,6 +196,7 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '700',
     marginBottom: 14,
+    letterSpacing: -0.2,
   },
   metricContainer: {
     marginBottom: 14,
@@ -181,12 +205,19 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 6,
+    marginBottom: 7,
   },
   iconLabel: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 8,
+  },
+  iconChip: {
+    width: 26,
+    height: 26,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   metricLabel: {
     fontSize: 13,
@@ -198,32 +229,30 @@ const styles = StyleSheet.create({
   },
   barBackground: {
     height: 8,
-    borderRadius: 4,
+    borderRadius: 999,
     overflow: 'hidden',
   },
   barFill: {
     height: '100%',
-    borderRadius: 4,
+    borderRadius: 999,
   },
   nightNote: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    padding: 10,
-    borderRadius: 10,
-    borderWidth: 1,
+    padding: 12,
+    borderRadius: 14,
     marginTop: 6,
   },
   nightText: {
     fontSize: 12,
-    fontWeight: '500',
+    fontWeight: '600',
     flex: 1,
   },
   honestNoteCard: {
     flexDirection: 'row',
     padding: 14,
-    borderRadius: 12,
-    borderWidth: 1,
+    borderRadius: 18,
     gap: 10,
   },
   infoIcon: {

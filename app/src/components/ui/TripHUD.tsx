@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Share } from 'react-native';
 import { Clock, Navigation, Battery, Share2, StopCircle } from 'lucide-react-native';
-import { lightColors, darkColors, themeTokens } from '@/theme/tokens';
+import { lightColors, darkColors, getGlassStyle, themeTokens } from '@/theme/tokens';
 import { useTripStore, useUserStore } from '@/store';
 import { ScoreRing } from '@/components/ui/ScoreRing';
 
@@ -10,7 +10,6 @@ export function TripHUD() {
   const origin = useTripStore((s) => s.origin);
   const destination = useTripStore((s) => s.destination);
   const batteryLevel = useTripStore((s) => s.batteryLevel);
-  const currentSpeed = useTripStore((s) => s.currentSpeed);
   const trackingUrl = useTripStore((s) => s.trackingUrl);
   const endTrip = useTripStore((s) => s.endTrip);
 
@@ -43,7 +42,7 @@ export function TripHUD() {
   };
 
   return (
-    <View style={[styles.hudCard, { backgroundColor: colors.surface, borderColor: colors.line }]}>
+    <View style={[getGlassStyle(isDarkMode, 'card'), styles.hudCard]}>
       {/* Top row: Destination + Safety Ring */}
       <View style={styles.topRow}>
         <View style={styles.destContainer}>
@@ -51,9 +50,9 @@ export function TripHUD() {
             From {origin.name}
           </Text>
           <Text style={[styles.destName, { color: colors.ink }]} numberOfLines={1}>
-            ➔ {destination.name}
+            → {destination.name}
           </Text>
-          <View style={styles.shareBadge}>
+          <View style={[styles.shareBadge, { backgroundColor: colors.signalSubtle }]}>
             <View style={[styles.liveDot, { backgroundColor: colors.signal }]} />
             <Text style={[styles.shareText, { color: colors.signal }]}>Live sharing active</Text>
           </View>
@@ -62,28 +61,28 @@ export function TripHUD() {
         <ScoreRing score={selectedRoute.safety_score} size={50} strokeWidth={4} />
       </View>
 
-      <View style={[styles.divider, { backgroundColor: colors.line }]} />
+      <View style={[styles.divider, { backgroundColor: colors.lineSubtle }]} />
 
-      {/* Metrics Row: ETA, Distance, Speed, Battery */}
+      {/* Metrics Row: ETA, Distance, Battery */}
       <View style={styles.metricsRow}>
-        <View style={styles.metricItem}>
-          <Clock size={16} color={colors.muted} />
+        <View style={[styles.metricTile, { backgroundColor: colors.surfaceSubtle }]}>
+          <Clock size={14} color={colors.signal} />
           <View>
             <Text style={[styles.metricSub, { color: colors.muted }]}>ETA</Text>
-            <Text style={[styles.metricVal, { color: colors.ink }]}>{durationMin} mins</Text>
+            <Text style={[styles.metricVal, { color: colors.ink }]}>{durationMin} min</Text>
           </View>
         </View>
 
-        <View style={styles.metricItem}>
-          <Navigation size={16} color={colors.muted} />
+        <View style={[styles.metricTile, { backgroundColor: colors.surfaceSubtle }]}>
+          <Navigation size={14} color={colors.safe} />
           <View>
             <Text style={[styles.metricSub, { color: colors.muted }]}>Distance</Text>
             <Text style={[styles.metricVal, { color: colors.ink }]}>{distanceKm} km</Text>
           </View>
         </View>
 
-        <View style={styles.metricItem}>
-          <Battery size={16} color={colors.muted} />
+        <View style={[styles.metricTile, { backgroundColor: colors.surfaceSubtle }]}>
+          <Battery size={14} color={colors.caution} />
           <View>
             <Text style={[styles.metricSub, { color: colors.muted }]}>Battery</Text>
             <Text style={[styles.metricVal, { color: colors.ink }]}>{batteryLevel}%</Text>
@@ -95,42 +94,42 @@ export function TripHUD() {
       <View style={styles.btnRow}>
         <TouchableOpacity
           onPress={handleShareLive}
-          style={[styles.shareBtn, { backgroundColor: colors.surfaceSubtle, borderColor: colors.line }]}
+          style={[getGlassStyle(isDarkMode, 'subtle'), styles.shareBtn]}
           accessibilityRole="button"
           accessibilityLabel="Share live tracking link"
         >
-          <Share2 size={16} color={colors.ink} />
+          <Share2 size={15} color={colors.ink} />
           <Text style={[styles.btnText, { color: colors.ink }]}>Share Link</Text>
         </TouchableOpacity>
 
         <TouchableOpacity
           onPress={() => setConfirmEndOpen(true)}
-          style={[styles.endTripBtn, { backgroundColor: colors.dangerSubtle, borderColor: colors.danger }]}
+          style={[getGlassStyle(isDarkMode, 'danger'), styles.endTripBtn]}
           accessibilityRole="button"
           accessibilityLabel="End trip"
         >
-          <StopCircle size={16} color={colors.danger} />
+          <StopCircle size={15} color={colors.danger} />
           <Text style={[styles.btnText, { color: colors.danger }]}>End Trip</Text>
         </TouchableOpacity>
       </View>
 
-      {/* Confirmation Modal */}
+      {/* Confirmation Overlay */}
       {confirmEndOpen && (
-        <View style={[styles.confirmOverlay, { backgroundColor: colors.surface }]}>
+        <View style={[getGlassStyle(isDarkMode, 'elevated'), styles.confirmOverlay]}>
           <Text style={[styles.confirmTitle, { color: colors.ink }]}>Arrived safely?</Text>
           <Text style={[styles.confirmSub, { color: colors.muted }]}>
-            Ending your trip will notify your trusted contacts that you have arrived safely.
+            Ending your trip notifies your trusted contacts that you arrived safely.
           </Text>
           <View style={styles.confirmBtnRow}>
             <TouchableOpacity
               onPress={() => setConfirmEndOpen(false)}
-              style={[styles.confirmCancelBtn, { backgroundColor: colors.surfaceSubtle }]}
+              style={[getGlassStyle(isDarkMode, 'subtle'), styles.confirmCancelBtn]}
             >
               <Text style={{ color: colors.ink, fontWeight: '600' }}>Keep Going</Text>
             </TouchableOpacity>
             <TouchableOpacity
               onPress={handleConfirmEnd}
-              style={[styles.confirmOkBtn, { backgroundColor: colors.ink }]}
+              style={[styles.confirmOkBtn, { backgroundColor: colors.signal }]}
             >
               <Text style={{ color: '#ffffff', fontWeight: '700' }}>Yes, End Trip</Text>
             </TouchableOpacity>
@@ -145,13 +144,8 @@ const styles = StyleSheet.create({
   hudCard: {
     borderRadius: themeTokens.radii.card,
     padding: 16,
-    borderWidth: 1,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.1,
-    shadowRadius: 10,
-    elevation: 4,
     position: 'relative',
+    overflow: 'hidden',
   },
   topRow: {
     flexDirection: 'row',
@@ -166,27 +160,32 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '600',
     textTransform: 'uppercase',
-    letterSpacing: 0.5,
+    letterSpacing: 0.4,
   },
   destName: {
     fontSize: 17,
-    fontWeight: '700',
+    fontWeight: '800',
+    letterSpacing: -0.3,
     marginTop: 2,
-    marginBottom: 4,
+    marginBottom: 6,
   },
   shareBadge: {
     flexDirection: 'row',
     alignItems: 'center',
+    alignSelf: 'flex-start',
     gap: 6,
+    paddingHorizontal: 9,
+    paddingVertical: 3,
+    borderRadius: 999,
   },
   liveDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
+    width: 7,
+    height: 7,
+    borderRadius: 3.5,
   },
   shareText: {
-    fontSize: 12,
-    fontWeight: '600',
+    fontSize: 11,
+    fontWeight: '700',
   },
   divider: {
     height: 1,
@@ -194,24 +193,29 @@ const styles = StyleSheet.create({
   },
   metricsRow: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
+    gap: 8,
     marginBottom: 14,
   },
-  metricItem: {
+  metricTile: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 7,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    borderRadius: 14,
   },
   metricSub: {
-    fontSize: 11,
+    fontSize: 10,
+    fontWeight: '600',
   },
   metricVal: {
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: '700',
   },
   btnRow: {
     flexDirection: 'row',
-    gap: 12,
+    gap: 10,
   },
   shareBtn: {
     flex: 1,
@@ -220,8 +224,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 6,
     paddingVertical: 12,
-    borderRadius: themeTokens.radii.button,
-    borderWidth: 1,
+    borderRadius: 999,
   },
   endTripBtn: {
     flex: 1,
@@ -230,8 +233,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 6,
     paddingVertical: 12,
-    borderRadius: themeTokens.radii.button,
-    borderWidth: 1,
+    borderRadius: 999,
   },
   btnText: {
     fontSize: 13,
@@ -247,30 +249,30 @@ const styles = StyleSheet.create({
   },
   confirmTitle: {
     fontSize: 18,
-    fontWeight: '700',
+    fontWeight: '800',
     marginBottom: 6,
   },
   confirmSub: {
-    fontSize: 13,
+    fontSize: 12.5,
     textAlign: 'center',
     lineHeight: 18,
     marginBottom: 16,
   },
   confirmBtnRow: {
     flexDirection: 'row',
-    gap: 12,
+    gap: 10,
     width: '100%',
   },
   confirmCancelBtn: {
     flex: 1,
     paddingVertical: 12,
-    borderRadius: 10,
+    borderRadius: 999,
     alignItems: 'center',
   },
   confirmOkBtn: {
     flex: 1,
     paddingVertical: 12,
-    borderRadius: 10,
+    borderRadius: 999,
     alignItems: 'center',
   },
 });

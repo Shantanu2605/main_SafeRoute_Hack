@@ -3,7 +3,7 @@ import { View, Text, StyleSheet, Platform, TouchableOpacity, ActivityIndicator }
 import Svg, { Polyline, Line, Circle, Path, Defs, LinearGradient, Stop, G, Rect } from 'react-native-svg';
 import { Shield, AlertTriangle, Lightbulb, Store, Building2, MapPin, Locate, LocateFixed, Navigation, Compass } from 'lucide-react-native';
 import { RouteAlternative, IncidentReport } from '@/services/api';
-import { lightColors, darkColors } from '@/theme/tokens';
+import { lightColors, darkColors, getGlassStyle } from '@/theme/tokens';
 import { useTripStore, useUserStore } from '@/store';
 
 interface SafeMapViewProps {
@@ -344,7 +344,7 @@ export function SafeMapView({
 
   // Interactive High-Fidelity SVG Route Canvas (Web & Cross-Platform)
   return (
-    <View style={[styles.container, { backgroundColor: isDarkMode ? '#0d1124' : '#eaf0f6' }]}>
+    <View style={[styles.container, { backgroundColor: isDarkMode ? '#091024' : '#e4eef9' }]}>
       {/* Background Street Grid & Corridors */}
       <View style={styles.mapGridPattern}>
         <View style={[styles.delhiRingRoad, { borderColor: isDarkMode ? '#1e2444' : '#d2dbe5' }]} />
@@ -449,7 +449,7 @@ export function SafeMapView({
 
       {/* Start Waypoint Callout Pill */}
       {origin && (
-        <View style={[styles.canvasWaypointPill, { top: 12, left: 14, borderColor: colors.safe, backgroundColor: colors.surface }]}>
+        <View style={[getGlassStyle(isDarkMode, 'pill'), styles.canvasWaypointPill, { top: 64, left: 14, borderColor: colors.safe }]}>
           <View style={[styles.waypointDot, { backgroundColor: colors.safe }]} />
           <Text style={[styles.waypointText, { color: colors.ink }]} numberOfLines={1}>
             From: {origin.name}
@@ -459,7 +459,7 @@ export function SafeMapView({
 
       {/* Destination Waypoint Callout Pill */}
       {destination && (
-        <View style={[styles.canvasWaypointPill, { top: 44, left: 14, borderColor: colors.danger, backgroundColor: colors.surface }]}>
+        <View style={[getGlassStyle(isDarkMode, 'pill'), styles.canvasWaypointPill, { top: 96, left: 14, borderColor: colors.danger }]}>
           <View style={[styles.waypointDot, { backgroundColor: colors.danger }]} />
           <Text style={[styles.waypointText, { color: colors.ink }]} numberOfLines={1}>
             To: {destination.name}
@@ -469,12 +469,12 @@ export function SafeMapView({
 
       {/* Real-time Travelling Navigation HUD Bar on Map */}
       {isTripActive && (
-        <View style={[styles.liveTravelOverlay, { backgroundColor: colors.surface, borderColor: colors.signal }]}>
+        <View style={[getGlassStyle(isDarkMode, 'elevated'), styles.liveTravelOverlay, { borderColor: colors.signal }]}>
           <View style={styles.liveTravelRow}>
             <View style={[styles.gpsDot, { backgroundColor: colors.signal }]} />
             <Text style={[styles.liveTravelTitle, { color: colors.signal }]}>TRAVELLING ALONG SAFE CORRIDOR</Text>
-            <View style={[styles.speedTag, { backgroundColor: colors.surfaceSubtle }]}>
-              <Text style={[styles.speedTagText, { color: colors.ink }]}>
+            <View style={[styles.speedTag, { backgroundColor: colors.signalSubtle }]}>
+              <Text style={[styles.speedTagText, { color: colors.signal }]}>
                 {(currentSpeed * 3.6).toFixed(1)} km/h
               </Text>
             </View>
@@ -489,8 +489,8 @@ export function SafeMapView({
       {selectedRoute?.weakest_stretch && (
         <View
           style={[
+            getGlassStyle(isDarkMode, 'caution'),
             styles.simWeakestPill,
-            { backgroundColor: colors.surface, borderColor: colors.caution },
           ]}
         >
           <AlertTriangle size={14} color={colors.caution} />
@@ -505,10 +505,11 @@ export function SafeMapView({
         <TouchableOpacity
           onPress={onLocateMe}
           style={[
+            getGlassStyle(isDarkMode, 'pill'),
             styles.gpsFab,
-            {
-              backgroundColor: isGpsTracking ? colors.signal : colors.surface,
-              borderColor: isGpsTracking ? colors.signal : colors.line,
+            isGpsTracking && {
+              backgroundColor: colors.signal,
+              borderColor: 'rgba(255,255,255,0.6)',
             },
           ]}
           accessibilityRole="button"
@@ -622,19 +623,13 @@ const styles = StyleSheet.create({
   },
   gpsFab: {
     position: 'absolute',
-    bottom: 24,
-    right: 18,
+    bottom: 108,
+    right: 24,
     width: 48,
     height: 48,
     borderRadius: 24,
-    borderWidth: 1.5,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.22,
-    shadowRadius: 5,
-    elevation: 6,
     zIndex: 90,
   },
   travellingNavPill: {
@@ -733,7 +728,7 @@ const styles = StyleSheet.create({
   },
   simWeakestPill: {
     position: 'absolute',
-    top: 80,
+    top: 132,
     left: 14,
     right: 14,
     flexDirection: 'row',
@@ -741,13 +736,7 @@ const styles = StyleSheet.create({
     gap: 8,
     paddingHorizontal: 12,
     paddingVertical: 7,
-    borderRadius: 14,
-    borderWidth: 1,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 3,
+    borderRadius: 999,
     zIndex: 20,
   },
   simWeakestText: {
